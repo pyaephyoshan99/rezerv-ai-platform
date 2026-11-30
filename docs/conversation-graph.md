@@ -37,6 +37,10 @@ graph TD;
 	cancellation_decline(cancellation_decline)
 	credits_start(credits_start)
 	credits_select(credits_select)
+	lead_consent_given(lead_consent_given)
+	lead_consent_refused(lead_consent_refused)
+	lead_name(lead_name)
+	lead_email(lead_email)
 	__end__([<p>__end__</p>]):::last
 	__start__ --> commands;
 	classify -.-> __end__;
@@ -68,6 +72,10 @@ graph TD;
 	pending_reply -.-> choice_not_understood;
 	pending_reply -.-> classify;
 	pending_reply -.-> credits_select;
+	pending_reply -.-> lead_consent_given;
+	pending_reply -.-> lead_consent_refused;
+	pending_reply -.-> lead_email;
+	pending_reply -.-> lead_name;
 	pending_reply -.-> menu_selection;
 	booking_confirm --> __end__;
 	booking_decline --> __end__;
@@ -84,6 +92,10 @@ graph TD;
 	information_answer --> __end__;
 	information_not_shared --> __end__;
 	intent_handoff --> __end__;
+	lead_consent_given --> __end__;
+	lead_consent_refused --> __end__;
+	lead_email --> __end__;
+	lead_name --> __end__;
 	classDef default fill:#f2f0ff,line-height:1.2
 	classDef first fill-opacity:0
 	classDef last fill:#bfb6fc

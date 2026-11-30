@@ -108,8 +108,9 @@ class MessageRole(StrEnum):
 class WorkflowState(StrEnum):
     """Where a conversation is in a multi-step workflow; reported to the gateway on each response.
 
-    The AWAITING_* states wait for a numbered choice or a YES/NO confirmation from the
-    customer (CONFIRMATION_STATES lists the YES/NO ones).
+    The AWAITING_* states wait for a numbered choice, a YES/NO confirmation
+    (CONFIRMATION_STATES) or, for a new lead, the sender's name or email
+    (LEAD_DETAIL_STATES).
     """
 
     IDLE = "idle"
@@ -120,6 +121,9 @@ class WorkflowState(StrEnum):
     AWAITING_CANCELLATION_CONFIRMATION = "awaiting_cancellation_confirmation"
     AWAITING_CREDIT_PACKAGE_SELECTION = "awaiting_credit_package_selection"
     CHECKOUT_LINK_ISSUED = "checkout_link_issued"
+    AWAITING_LEAD_CONSENT = "awaiting_lead_consent"
+    AWAITING_LEAD_NAME = "awaiting_lead_name"
+    AWAITING_LEAD_EMAIL = "awaiting_lead_email"
     HUMAN_HANDOFF = "human_handoff"
     COMPLETED = "completed"
 
@@ -128,7 +132,12 @@ CONFIRMATION_STATES = frozenset(
     {
         WorkflowState.AWAITING_BOOKING_CONFIRMATION,
         WorkflowState.AWAITING_CANCELLATION_CONFIRMATION,
+        WorkflowState.AWAITING_LEAD_CONSENT,
     }
+)
+# Steps that take free text (a name or an email) instead of a number or YES/NO.
+LEAD_DETAIL_STATES = frozenset(
+    {WorkflowState.AWAITING_LEAD_NAME, WorkflowState.AWAITING_LEAD_EMAIL}
 )
 
 
@@ -206,6 +215,11 @@ class ConversationState(BaseModel):
     selected_package_id: str | None = None
     # The checkout whose payment is awaited (checkout_link_issued).
     checkout_id: str | None = None
+    # What an unknown sender asked for, saved as the lead's interest. Never their details:
+    # the name and email go straight to the backend (update_lead).
+    lead_interest: Intent | None = None
+    # The sender answered the lead questions (or said NO), so they are not asked again.
+    lead_capture_done: bool = False
     highest_state_version: int = 0
 
     def has_pending_choices(self, now: datetime) -> bool:
@@ -220,14 +234,20 @@ class ConversationState(BaseModel):
         """Whether a YES/NO confirmation is pending and has not expired at `now`."""
         return self.workflow_state in CONFIRMATION_STATES and not self.choices_have_expired(now)
 
+    def is_awaiting_lead_detail(self, now: datetime) -> bool:
+        """Whether the sender's name or email is asked for and the question has not expired."""
+        return self.workflow_state in LEAD_DETAIL_STATES and not self.choices_have_expired(now)
+
     def without_pending_steps(self) -> "ConversationState":
         """Return an idle copy of this state.
 
-        Offered choices, selections and confirmations are dropped; only the language and
-        the highest state_version are kept.
+        Offered choices, selections and confirmations are dropped; only the language,
+        whether the lead questions were answered and the highest state_version are kept.
         """
         return ConversationState(
-            language=self.language, highest_state_version=self.highest_state_version
+            language=self.language,
+            lead_capture_done=self.lead_capture_done,
+            highest_state_version=self.highest_state_version,
         )
 
 

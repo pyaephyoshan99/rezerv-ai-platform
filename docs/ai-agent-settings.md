@@ -30,6 +30,7 @@ New fields are optional. A profile without them behaves as it does today.
 | Tone | `tone` (exists, **values change**) | `friendly`, `professional`, `short_and_simple`. The current `short_friendly` and `formal` stay accepted and mean `friendly` and `professional` | required |
 | Language | `reply_language` (new) | `client` (Reply in the client's language), `english` (English only) | `client` |
 | Extra things the AI should know | `extra_knowledge` (new) | text, at most 2,000 characters; please enforce the same limit on the page | `null` |
+| (none; studio's privacy notice) | `privacy_url` (new) | https URL, linked when the AI asks an unknown number for consent to save their name and email | `null`: the consent question has no link |
 | Stay quiet for | `staff_quiet_hours` (new) | integer hours (the page offers 1, 4, 12, 24). **For the gateway** (section 2.2); the AI does not read it | n/a |
 
 Business hours and holidays keep coming from the existing `opening_hours` and
@@ -44,9 +45,13 @@ before deploying the change.
 ### Also needed from Rezerv
 
 1. **Saving leads.** With `lead_capture` on and `audience` = `everyone`, a number Rezerv
-   does not know should be saved to Leads with the source WhatsApp. The AI has no tool to
-   create leads and does not need one: Rezerv or the gateway can save the lead when the
-   first message arrives.
+   does not know should be saved to Leads with the source WhatsApp. When such a sender
+   asks for something that needs an account, the AI asks for consent, their name and
+   (optionally) their email (someone who wants to book picks the class first, and it is
+   saved as their interest), and saves them with `create_lead` and `update_lead` (local
+   MCP server today; `ENABLE_LEAD_CAPTURE` on). Please confirm Rezerv's production lead
+   tool, the consent wording, the fields, and that Rezerv adds the phone number from the
+   gateway's `external_id` (D-16).
 2. **Purchase links.** The page promises "Trial, packages and memberships". Today the AI
    sends links for credit packages only (`create_checkout`). Please confirm whether
    `create_checkout` can sell trials and memberships, and with which item ids.
@@ -138,7 +143,7 @@ menus and confirmations, read the same for every tone.
 | `staff_backup_minutes` | During team hours, answers a message that waited that long with no staff reply after it (section 2.1); staff ownership (takeover, pause) still wins |
 | `audience` `members_only` | Hands unverified senders to staff (`lead_pending`) before any model call |
 | `audience` `everyone` | Answers studio questions (schedule, prices, hours, FAQ) for unverified senders too |
-| `allowed_actions` | As today; `lead_capture` is accepted and left to Rezerv (1, item 1) |
+| `allowed_actions` | As today; with `lead_capture`, unknown senders are asked for consent, name and email before the handoff (1, item 1) |
 | Always staff | Refunds, complaints and medical questions as today; **membership freezes and payment problems now too** |
 | `handover_when_upset` false | A negative message is answered like any other; always-staff topics still go to staff |
 | `tone` | Given to the reply writer: friendly, professional, or short and simple |

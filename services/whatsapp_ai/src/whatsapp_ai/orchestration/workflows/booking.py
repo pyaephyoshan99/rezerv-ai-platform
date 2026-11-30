@@ -8,6 +8,9 @@ suggested) are written by the LLM from trusted facts, with fixed text as the fal
 A customer without enough credits is offered credit packages, and the class is offered
 again once the payment arrives (payments.py). Every failure or ambiguous outcome hands
 off with tool_failure.
+
+An unknown sender (new lead, leads.py) may search and pick a class too; the pick then asks
+for consent to save their details instead of booking, with the class as their interest.
 """
 
 from dataclasses import dataclass
@@ -29,6 +32,7 @@ from whatsapp_ai.orchestration.class_search import (
 )
 from whatsapp_ai.orchestration.formatting import format_occurrence, yes_no_choices
 from whatsapp_ai.orchestration.turn_context import TurnContext
+from whatsapp_ai.orchestration.workflows import leads
 from whatsapp_ai.orchestration.workflows.credits import (
     checkout_blocker,
     start_credit_purchase,
@@ -42,6 +46,8 @@ REQUIRED_OPERATIONS = (
     BusinessOperation.CHECK_BOOKING_ELIGIBILITY,
     BusinessOperation.CREATE_BOOKING,
 )
+# What an unknown sender needs to search and pick a class before the lead questions.
+BROWSE_OPERATIONS = (BusinessOperation.LIST_SCHEDULE, BusinessOperation.CHECK_AVAILABILITY)
 
 # Why a class cannot be booked, as trusted facts for the written explanation.
 # Provisional: the eligibility reasons are the mock MCP server's values; Rezerv's tool may
@@ -87,6 +93,20 @@ def booking_blocker(context: TurnContext) -> AttentionReason | None:
     )
 
 
+def browses_as_new_lead(context: TurnContext) -> bool:
+    """Whether an unknown sender may search and pick a class before the lead questions.
+
+    The sender may get studio information, may be asked the lead questions
+    (`leads.lead_capture_available`), and the schedule tools are approved.
+    """
+    return (
+        not context.is_verified_customer
+        and context.may_share_information
+        and leads.lead_capture_available(context)
+        and context.supports_all(*BROWSE_OPERATIONS)
+    )
+
+
 async def start_booking(context: TurnContext, details: ExtractedDetails) -> Decision:
     """Booking step 1: find the class to book.
 
@@ -95,9 +115,9 @@ async def start_booking(context: TurnContext, details: ExtractedDetails) -> Deci
     Several matches are offered as a numbered choice, up to 9, leaving the conversation
     in awaiting_class_selection. When nothing matches, or the date or time is unusable,
     offers the upcoming bookable classes instead (see `_offer_other_classes`). Hands off
-    when booking is blocked.
+    when booking is blocked, unless an unknown sender may browse as a new lead.
     """
-    if blocker := booking_blocker(context):
+    if not browses_as_new_lead(context) and (blocker := booking_blocker(context)):
         return context.handoff(blocker, INTENT)
     occurrences = await find_requested_classes(context, details)
     if not occurrences:
@@ -114,8 +134,11 @@ async def select_booking_occurrence(context: TurnContext, occurrence_id: str) ->
     Calls check_availability and check_booking_eligibility. When bookable, leaves the
     conversation in awaiting_booking_confirmation with the selected occurrence; otherwise
     replies why the class cannot be booked (see `_refusal_reply`), which may offer credit
-    packages when credits are short.
+    packages when credits are short. An unknown sender browsing as a new lead is asked
+    for consent to save their details, with the class as their interest.
     """
+    if browses_as_new_lead(context):
+        return await _ask_new_lead_about_class(context, occurrence_id)
     if blocker := booking_blocker(context):
         return context.handoff(blocker, INTENT)
     check = await _check_bookable(context, occurrence_id)
@@ -171,6 +194,23 @@ async def confirm_booking(context: TurnContext) -> Decision:
 def decline_booking(context: TurnContext) -> Decision:
     """Booking step 3 (NO): reply that no booking was made, leaving the state idle."""
     return context.reply(INTENT, localized(Copy.BOOKING_NOT_MADE, context.language))
+
+
+async def _ask_new_lead_about_class(context: TurnContext, occurrence_id: str) -> Decision:
+    """Show the class an unknown sender picked and ask for consent to save their details.
+
+    Raises:
+        BusinessToolError: CROSS_TENANT_RESULT when the backend returns another studio's
+            class; the graph turns it into a tool_failure handoff.
+    """
+    availability = await context.business_tools.check_availability(context.studio_id, occurrence_id)
+    occurrence = availability.occurrence
+    if occurrence.studio_id != context.studio_id:
+        raise BusinessToolError(
+            BusinessToolErrorKind.CROSS_TENANT_RESULT, BusinessOperation.CHECK_AVAILABILITY
+        )
+    summary = format_occurrence(occurrence, context.language, context.policy.zone)
+    return leads.ask_consent(context, INTENT, class_summary=summary, occurrence_id=occurrence_id)
 
 
 async def _check_bookable(context: TurnContext, occurrence_id: str) -> _BookableCheck:

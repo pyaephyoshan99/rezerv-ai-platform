@@ -6,6 +6,7 @@ tool is not approved is simply unsupported, and the related intents hand off to 
 The model never selects, names or invokes an operation.
 """
 
+from datetime import datetime
 from enum import StrEnum
 from typing import Protocol
 
@@ -21,6 +22,7 @@ from whatsapp_ai.models.business import (
     CreditBalance,
     CreditPackage,
     CustomerBooking,
+    LeadResult,
     MembershipOption,
     PriceItem,
     ScheduleQuery,
@@ -140,4 +142,31 @@ class BusinessTools(Protocol):
 
     async def get_credit_balance(self, studio_id: str, customer_id: str) -> CreditBalance:
         """Return the customer's class-credit balance at the studio."""
+        ...
+
+    async def create_lead(
+        self, studio_id: str, external_id: str, consent_at: datetime, interest: str | None
+    ) -> LeadResult:
+        """Save an unverified sender who agreed to be contacted as a pending lead.
+
+        Args:
+            studio_id: The studio the sender wrote to.
+            external_id: The gateway's opaque reference for the sender; repeated calls with
+                the same reference return the same lead.
+            consent_at: When the sender agreed to be contacted.
+            interest: What the sender asked for (an intent, such as book_class), if known.
+        """
+        ...
+
+    async def update_lead(
+        self, studio_id: str, external_id: str, name: str | None = None, email: str | None = None
+    ) -> LeadResult:
+        """Add the name or email the sender gave to their pending lead.
+
+        Args:
+            studio_id: The studio the sender wrote to.
+            external_id: The gateway's opaque reference for the sender.
+            name: The sender's name, or None to leave it unchanged.
+            email: The sender's email, or None to leave it unchanged.
+        """
         ...

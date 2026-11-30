@@ -41,13 +41,14 @@ from whatsapp_ai.orchestration.conversation_graph.state import TurnState, TurnUp
 from whatsapp_ai.orchestration.conversation_graph.text_commands import (
     Command,
     Confirmation,
+    is_skip,
     parse_command,
     parse_confirmation,
     parse_menu_number,
 )
 from whatsapp_ai.orchestration.information.answers import InformationAnswers
 from whatsapp_ai.orchestration.turn_context import TurnContext
-from whatsapp_ai.orchestration.workflows import booking, cancellation, credits
+from whatsapp_ai.orchestration.workflows import booking, cancellation, credits, leads
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +82,11 @@ class Node(StrEnum):
     # Credit purchase flow.
     CREDITS_START = "credits_start"
     CREDITS_SELECT = "credits_select"
+    # New lead flow (unknown numbers); its first step replaces a lead_pending handoff.
+    LEAD_CONSENT_GIVEN = "lead_consent_given"
+    LEAD_CONSENT_REFUSED = "lead_consent_refused"
+    LEAD_NAME = "lead_name"
+    LEAD_EMAIL = "lead_email"
 
 
 def decided(decision: Decision) -> TurnUpdate:
@@ -140,13 +146,16 @@ class ConversationNodes:
     async def pending_reply(self, state: TurnState) -> TurnUpdate:
         """Entry step 3: match a number or YES/NO against what was offered, without a model call.
 
-        Returns `confirmation` while a confirmation is pending, or `choice_id` for a valid
-        number while choices are pending. Decides a fixed reply for a number out of range,
-        a number or confirmation after its choices expired, or a number with nothing
+        Returns `lead_detail` while a new lead's name or email is asked for (any text is
+        the answer), `confirmation` while a confirmation is pending, or `choice_id` for a
+        valid number while choices are pending. Decides a fixed reply for a number out of
+        range, a number or confirmation after its choices expired, or a number with nothing
         pending. Any other text clears pending steps (idle state) so classify starts fresh.
         """
         context = state["context"]
         conversation = context.state
+        if conversation.is_awaiting_lead_detail(context.now):
+            return {"lead_detail": True}
         if conversation.is_awaiting_confirmation(context.now):
             update = _answer_to_pending_confirmation(context)
         elif conversation.has_pending_choices(context.now):
@@ -345,6 +354,25 @@ class ConversationNodes:
         """Credit purchase step 2: decide the checkout link for the picked package."""
         context, choice_id = state["context"], state["choice_id"]
         return decided(await credits.select_credit_package(context, choice_id))
+
+    # --- New lead ----------------------------------------------------------------------
+
+    async def lead_consent_given(self, state: TurnState) -> TurnUpdate:
+        """Lead step 2 (YES): create the lead and decide the name question."""
+        return decided(await leads.consent_given(state["context"]))
+
+    async def lead_consent_refused(self, state: TurnState) -> TurnUpdate:
+        """Lead step 2 (NO): decide the usual handoff; nothing is saved."""
+        return decided(leads.consent_refused(state["context"]))
+
+    async def lead_name(self, state: TurnState) -> TurnUpdate:
+        """Lead step 3: save the name and decide the email question."""
+        return decided(await leads.name_given(state["context"]))
+
+    async def lead_email(self, state: TurnState) -> TurnUpdate:
+        """Lead step 4: save the email (or skip it) and decide the handoff with the lead."""
+        context = state["context"]
+        return decided(await leads.email_given(context, skipped=is_skip(context.text)))
 
 
 # --- pending_reply cases ---------------------------------------------------------------

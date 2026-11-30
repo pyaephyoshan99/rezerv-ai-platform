@@ -239,6 +239,7 @@ def build_orchestrator(settings: Settings, wired: ServiceDependencies) -> Orches
                 booking_writes=settings.enable_booking_writes,
                 cancellation_writes=settings.enable_cancellation_writes,
                 credit_checkout=settings.enable_credit_checkout,
+                lead_capture=settings.enable_lead_capture,
             ),
             llm_limits=llm_limits(settings),
         ),

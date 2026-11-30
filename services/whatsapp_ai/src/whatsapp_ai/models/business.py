@@ -25,8 +25,8 @@ class BusinessOperation(StrEnum):
     """The internal business operations the orchestrator may ask for.
 
     Each maps to at most one approved MCP tool; `BusinessTools.supports` says which ones the
-    current deployment can perform. The writes are create_booking, cancel_booking and
-    create_checkout.
+    current deployment can perform. The writes are create_booking, cancel_booking,
+    create_checkout, create_lead and update_lead.
     """
 
     LIST_SCHEDULE = "list_schedule"
@@ -41,6 +41,8 @@ class BusinessOperation(StrEnum):
     CREATE_CHECKOUT = "create_checkout"
     GET_CHECKOUT_STATUS = "get_checkout_status"
     GET_CREDIT_BALANCE = "get_credit_balance"
+    CREATE_LEAD = "create_lead"
+    UPDATE_LEAD = "update_lead"
     # Read by the studio policy source (mcp_studio_config.py), not by the workflows.
     GET_STUDIO_PROFILE = "get_studio_profile"
 
@@ -125,6 +127,13 @@ class BookingResult(BusinessModel):
     def is_confirmed(self) -> bool:
         """Whether the backend reported the booking as "confirmed"."""
         return self.status == "confirmed"
+
+
+class LeadResult(BusinessModel):
+    """The backend's answer to a create- or update-lead request: the sender's pending lead."""
+
+    lead_id: str
+    status: str = "pending"
 
 
 class CustomerBooking(BusinessModel):

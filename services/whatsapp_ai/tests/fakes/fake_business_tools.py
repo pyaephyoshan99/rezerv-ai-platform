@@ -18,6 +18,7 @@ from whatsapp_ai.models.business import (
     CreditBalance,
     CreditPackage,
     CustomerBooking,
+    LeadResult,
     MembershipOption,
     PriceItem,
     ScheduleQuery,
@@ -177,3 +178,29 @@ class FakeBusinessTools:
         """Record the call and return the scripted credits."""
         self._record(BusinessOperation.GET_CREDIT_BALANCE)
         return CreditBalance(studio_id=studio_id, customer_id=customer_id, credits=self.credits)
+
+    async def create_lead(
+        self, studio_id: str, external_id: str, consent_at: datetime, interest: str | None
+    ) -> LeadResult:
+        """Record the call and return a pending lead."""
+        self._record(
+            BusinessOperation.CREATE_LEAD,
+            studio_id=studio_id,
+            external_id=external_id,
+            consent_at=consent_at,
+            interest=interest,
+        )
+        return LeadResult(lead_id="lead_abc", status="pending")
+
+    async def update_lead(
+        self, studio_id: str, external_id: str, name: str | None = None, email: str | None = None
+    ) -> LeadResult:
+        """Record the call and return the pending lead."""
+        self._record(
+            BusinessOperation.UPDATE_LEAD,
+            studio_id=studio_id,
+            external_id=external_id,
+            name=name,
+            email=email,
+        )
+        return LeadResult(lead_id="lead_abc", status="pending")

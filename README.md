@@ -43,6 +43,7 @@ database directly. For the full picture in plain language, read
 | Conversation rules, menus, handoffs, disclosure | Done |
 | Booking, cancellation, credits workflows | Done, tested with fakes; **writes stay off** |
 | Tappable choices (WhatsApp lists and buttons) | Done; **draft, pending gateway agreement** |
+| New leads (consent, name, email for unknown numbers) | Done against the local MCP server; **Rezerv's lead tool and consent wording open** (D-16) |
 | MCP client (Rezerv business tools) | Framework done; **waiting for Rezerv's tool list** (D-01 to D-03) |
 | Studio configuration source | **Waiting for Rezerv** (D-05); the MCP server's `get_studio_profile` works meanwhile |
 | Translations other than English | Drafts; **need native-speaker approval** (D-13) |
@@ -221,7 +222,9 @@ settings stop startup with a message that names the setting but never its value.
   (`approved_for_production: true` in
   [services/whatsapp_ai/src/whatsapp_ai/localization/customer_copy.yaml](services/whatsapp_ai/src/whatsapp_ai/localization/customer_copy.yaml)).
 - **Write flags** (`ENABLE_BOOKING_WRITES`, `ENABLE_CANCELLATION_WRITES`,
-  `ENABLE_CREDIT_CHECKOUT`) cannot be turned on until Rezerv approves the matching tools.
+  `ENABLE_CREDIT_CHECKOUT`, `ENABLE_LEAD_CAPTURE`) cannot be turned on until Rezerv
+  approves the matching tools. Lead capture also needs the studio's `lead_capture` action
+  and an audience other than members only.
 - **LLM:** Claude models (for example `LLM_MODEL=claude-haiku-5-5`) through Anthropic's
   official SDK. `LLM_BASE_URL` stays empty unless calls go through an approved proxy.
   `LLM_EFFORT` (`low` … `max`) sets the thinking effort; thinking counts toward

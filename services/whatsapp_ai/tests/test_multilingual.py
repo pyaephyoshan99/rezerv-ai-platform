@@ -33,7 +33,7 @@ pytestmark = pytest.mark.anyio
 KOREAN_QUESTION = "토요일에 몇 시에 문 열어요?"
 KOREAN_REPLY = "토요일은 08:00-18:00에 엽니다."
 KOREAN_FILLER = "한국어 번역문"
-_KEPT = re.compile(r"\{\w+\}|\b(?:STAFF|MENU|YES|NO)\b")
+_KEPT = re.compile(r"\{\w+\}|\b(?:" + "|".join(customer_copy.COMMAND_WORDS) + r")\b")
 TRANSLATION_CALLS = -(-(len(Copy) + 7) // BATCH_SIZE)  # Messages plus weekday names.
 
 

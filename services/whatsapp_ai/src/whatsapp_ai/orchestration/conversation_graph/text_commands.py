@@ -1,4 +1,4 @@
-"""Deterministic text commands: STAFF, MENU, YES/NO and numbered replies (FR-04).
+"""Deterministic text commands: STAFF, MENU, YES/NO, SKIP and numbered replies (FR-04).
 
 A confirmation can also be answered 1 (YES) or 2 (NO): the messages no longer offer the
 numbers, but customers used to numbered menus still type them, in any language.
@@ -65,6 +65,11 @@ def parse_confirmation(text: str, *, accept_numbers: bool = False) -> Confirmati
     if accept_numbers:
         return _NUMBERED_CONFIRMATIONS.get(parse_menu_number(text))
     return None
+
+
+def is_skip(text: str) -> bool:
+    """Whether the reply skips an optional question: exactly SKIP, or NO in any language."""
+    return fold_command_text(text) == "skip" or parse_confirmation(text) is Confirmation.NO
 
 
 def parse_menu_number(text: str) -> int | None:

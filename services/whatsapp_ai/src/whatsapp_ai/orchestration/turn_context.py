@@ -35,11 +35,13 @@ class FeatureFlags:
         booking_writes: Allow creating bookings.
         cancellation_writes: Allow cancelling bookings.
         credit_checkout: Allow issuing credit checkout links.
+        lead_capture: Allow saving unverified senders as studio leads.
     """
 
     booking_writes: bool = False
     cancellation_writes: bool = False
     credit_checkout: bool = False
+    lead_capture: bool = False
 
 
 @dataclass(frozen=True)
@@ -187,9 +189,11 @@ class TurnContext:
     # --- State builders ------------------------------------------------------------
 
     def idle_state(self) -> ConversationState:
-        """Return a clean state that keeps only the conversation language and version."""
+        """Return a clean state keeping only the language, lead_capture_done and version."""
         return ConversationState(
-            language=self.language, highest_state_version=self.state.highest_state_version
+            language=self.language,
+            lead_capture_done=self.state.lead_capture_done,
+            highest_state_version=self.state.highest_state_version,
         )
 
     def completed_state(self) -> ConversationState:

@@ -177,7 +177,7 @@ package, or YES/NO) also carries `response.choices`:
 |---|---|
 | `language` | The customer's language as a lowercase ISO 639 code (`en`, `th`, `ko`, `hi`, `es`…), or null. `en`, `th`, `zh`, `ja`, `id`, `ms` and `fil` have prewritten fixed text; any other language gets machine-translated fixed text |
 | `intents` | A list of: greeting, faq, class_schedule, class_availability, book_class, cancel_class, buy_credits, credit_balance, membership_info, pricing, business_hours, location, human_request, complaint, refund_request, membership_freeze, payment_problem, medical_question, unknown; empty for commands and menus |
-| `workflow_state` | idle, awaiting_menu_selection, awaiting_class_selection, awaiting_booking_confirmation, awaiting_cancellation_selection, awaiting_cancellation_confirmation, awaiting_credit_package_selection, checkout_link_issued, human_handoff, completed |
+| `workflow_state` | idle, awaiting_menu_selection, awaiting_class_selection, awaiting_booking_confirmation, awaiting_cancellation_selection, awaiting_cancellation_confirmation, awaiting_credit_package_selection, checkout_link_issued, awaiting_lead_consent, awaiting_lead_name, awaiting_lead_email, human_handoff, completed |
 | `attention_reason` | human_requested, complaint, refund_request, membership_freeze, payment_problem, medical_question, negative_sentiment, suspected_prompt_injection, unsupported_request, tool_failure, lead_pending |
 | `suppression_reason` | stale_state_version, human_takeover, ai_paused, ai_not_allowed, ai_mode_off, staff_hours, staff_active, duplicate_in_progress, rate_limited, llm_budget_exceeded |
 

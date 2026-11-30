@@ -216,11 +216,27 @@ the build will follow without further input.
   3. Confirm the outbox worker re-checks ownership and `state_version` before sending.
 - **Answer:** _Open_
 
-### D-16 — Lead capture (FR-21, deferred)
-- **Blocks:** nothing in the MVP. Unverified senders get a `lead_pending` handoff.
+### D-16 — Lead capture (FR-21)
+- **Blocks:** nothing in the MVP. Unverified senders still get a `lead_pending` handoff
+  where they did before.
 - **Questions:** HubSpot or other lead tool contract, consent rules, data fields and
   idempotency.
-- **Answer:** _Open (deferred)_
+- **Answer (2026-11-30, local MCP server only):** where an unknown sender would be handed
+  to staff (`lead_pending`), the AI first asks for consent (YES/NO, with the studio's
+  `privacy_url` when set), then the name, then the email (optional: SKIP or NO). YES
+  calls `create_lead` (`business_id`, `external_id`, `customer_verified=false`,
+  `consent_at`, `interest` = the intent); each answer is sent at once with `update_lead`;
+  then the conversation is handed off (`lead_pending`), so staff see the new lead. NO
+  saves nothing. An unknown sender who may get studio information and wants to book
+  first searches and picks a class as members do; the consent question then shows it,
+  and the interest becomes `book_class: <class · time · location>`. A credit balance
+  question or a cancellation skips the lead questions and goes to staff (a member on
+  another number). Nothing personal is stored by the AI: the state only records the step,
+  the interest and that the questions were answered. Only with `ENABLE_LEAD_CAPTURE`, the
+  studio's `lead_capture` action, an audience other than `members_only`, and both tools
+  approved; otherwise unknown senders are handed off as before. The phone number is not
+  known to the AI (opaque `external_id`): Rezerv or the gateway attaches it. Rezerv's
+  production lead contract (HubSpot or other), consent wording and fields remain open.
 
 ### D-17 — Retention periods and deletion requests
 - **Blocks:** Milestone 2 (cleanup defaults), Milestone 7
@@ -296,3 +312,7 @@ the build will follow without further input.
 | 2026-11-29 | Replies that ask the customer to pick (MENU, classes, bookings to cancel, credit packages) or to confirm (YES/NO) carry optional `response.choices`, for the gateway to send as a WhatsApp list or reply buttons. A tap comes back as a message with the option's id (`1`, `2`...), which the AI already reads as a typed number, so the request is unchanged. `response.text` keeps the numbered version as the fallback; `choices.text` is the same reply without the numbered options or "reply YES/NO", sent with the list or buttons so nothing shows twice. Choices are left out when that text is over 1,024 characters. New fixed text: list buttons (See options, See classes, See bookings, See packages), Yes/No, and the two confirmations without "reply YES/NO" | Proposed | Project owner request |
 | 2026-11-29 | MCP calls send `business_id` instead of `studio_id`, matching the local MCP server's renamed tools (inputs and results); results with either name are accepted. The reviewed tool list (`services/whatsapp_ai/dev/mcp_approved_tools.json`) was refreshed: the rename was its only change. Internal names and database columns keep `studio_id` | Engineering | Local MCP server update |
 | 2026-11-30 | Each service has its own settings file: the WhatsApp AI reads `services/whatsapp_ai/.env` (template `services/whatsapp_ai/.env.example`) instead of the repository root `.env`, and Docker Compose passes that file to its container. A second service gets its own `services/<name>/.env`, so no service reads another's settings or secrets. Compose-level values (`WHATSAPP_AI_PORT`, `MCP_URL_IN_DOCKER`, `POSTGRES_*`) come from the shell | Engineering | Project owner request (review: ready for more services) |
+| 2026-11-30 | The AI saves unverified senders as studio leads through the MCP tool `create_lead`, as the AI Agent settings page describes ("Save new contacts to Leads"): only with `ENABLE_LEAD_CAPTURE` (off by default), the studio's `lead_capture` action, an audience other than `members_only`, and the approved tool. It is asked on every such message and returns the same lead; it never runs while the AI is silenced, and a failure never changes the reply. The reviewed tool list gained `create_lead`; nothing else changed. Production contract still open (D-16) | Engineering (local MCP) | Project owner request |
+| 2026-11-30 | Replaces the silent `create_lead` call of the entry above: an unknown sender now goes through consent (YES/NO) -> name -> email (SKIP or NO skips it) before the `lead_pending` handoff, and NO saves nothing. `create_lead` now requires `consent_at` and takes an optional `interest`; the new `update_lead` adds the name and email; `get_studio_profile` may carry `privacy_url`. Each answer is sent to the backend at once (option A), so names and emails are never stored by the AI; replies never repeat them, since replies are kept for retries. New workflow states `awaiting_lead_consent`, `awaiting_lead_name`, `awaiting_lead_email`; new command word SKIP; new English fixed text (other languages machine-translated until reviewed, D-13) | Engineering (local MCP) | Project owner request |
+| 2026-11-30 | New leads, refined: an unknown sender who asks to book first sees the matching classes (when they may get studio information) and picks one; the consent question then names the class, and the lead's interest is `book_class: <class · time · location>` (read again with `check_availability`, cut to 100 characters, the intent alone if unreadable). MENU offers "Book a class" to such senders. A credit balance question from an unknown number goes straight to staff without the lead questions | Engineering (local MCP) | Project owner request |
+| 2026-11-30 | A cancellation request from an unknown number also goes straight to staff without the lead questions, like the credit balance: it is a member writing from another number | Engineering (local MCP) | Project owner request |

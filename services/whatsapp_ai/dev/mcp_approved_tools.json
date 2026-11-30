@@ -425,6 +425,80 @@
           "title": "Business Id",
           "type": "string"
         },
+        "consent_at": {
+          "format": "date-time",
+          "title": "Consent At",
+          "type": "string"
+        },
+        "customer_verified": {
+          "title": "Customer Verified",
+          "type": "boolean"
+        },
+        "external_id": {
+          "pattern": "^[\\x21-\\x7E]{1,256}$",
+          "title": "External Id",
+          "type": "string"
+        },
+        "interest": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Interest"
+        }
+      },
+      "required": [
+        "business_id",
+        "external_id",
+        "customer_verified",
+        "consent_at"
+      ],
+      "title": "create_leadArguments",
+      "type": "object"
+    },
+    "name": "create_lead",
+    "output_schema": {
+      "additionalProperties": false,
+      "description": "A pending lead for a customer the gateway has not verified.",
+      "properties": {
+        "lead_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Lead Id",
+          "type": "string"
+        },
+        "status": {
+          "const": "pending",
+          "default": "pending",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "lead_id"
+      ],
+      "title": "LeadResult",
+      "type": "object"
+    }
+  },
+  {
+    "input_schema": {
+      "properties": {
+        "business_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Business Id",
+          "type": "string"
+        },
         "checkout_id": {
           "maxLength": 100,
           "minLength": 1,
@@ -790,7 +864,8 @@
               "faq",
               "booking",
               "cancellation",
-              "credit_checkout"
+              "credit_checkout",
+              "lead_capture"
             ],
             "type": "string"
           },
@@ -852,6 +927,21 @@
           "pattern": "^[A-Za-z0-9_.:-]+$",
           "title": "Policy Version",
           "type": "string"
+        },
+        "privacy_url": {
+          "anyOf": [
+            {
+              "format": "uri",
+              "maxLength": 2083,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Privacy Url"
         },
         "public_faq_for_unverified": {
           "title": "Public Faq For Unverified",
@@ -1378,6 +1468,83 @@
         "occurrences"
       ],
       "title": "ScheduleResult",
+      "type": "object"
+    }
+  },
+  {
+    "input_schema": {
+      "properties": {
+        "business_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Business Id",
+          "type": "string"
+        },
+        "email": {
+          "anyOf": [
+            {
+              "maxLength": 254,
+              "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Email"
+        },
+        "external_id": {
+          "pattern": "^[\\x21-\\x7E]{1,256}$",
+          "title": "External Id",
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        }
+      },
+      "required": [
+        "business_id",
+        "external_id"
+      ],
+      "title": "update_leadArguments",
+      "type": "object"
+    },
+    "name": "update_lead",
+    "output_schema": {
+      "additionalProperties": false,
+      "description": "A pending lead for a customer the gateway has not verified.",
+      "properties": {
+        "lead_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Lead Id",
+          "type": "string"
+        },
+        "status": {
+          "const": "pending",
+          "default": "pending",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "lead_id"
+      ],
+      "title": "LeadResult",
       "type": "object"
     }
   }

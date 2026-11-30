@@ -3,6 +3,10 @@
     commands -> input_guardrails -> pending_reply -+-> classify -------+-> answer or flow start
                                                    +-> menu_selection -+
                                                    +-> selection or YES/NO step of a flow
+                                                   +-> name or email step of a new lead
+
+A lead_pending handoff becomes the new lead's consent question after the graph, when the
+sender may be asked (workflows/leads.py).
 
 Each entry node either decides the turn (the graph ends) or hands on to the next. Flow
 nodes always decide. The full diagram, generated from this code, is
@@ -32,7 +36,7 @@ from whatsapp_ai.orchestration.conversation_graph.state import TurnState
 from whatsapp_ai.orchestration.conversation_graph.text_commands import parse_command
 from whatsapp_ai.orchestration.information.answers import InformationAnswers
 from whatsapp_ai.orchestration.turn_context import TurnContext
-from whatsapp_ai.orchestration.workflows import payments
+from whatsapp_ai.orchestration.workflows import leads, payments
 
 logger = logging.getLogger(__name__)
 
@@ -130,6 +134,7 @@ class ConversationGraph:
             )
             return context.handoff(AttentionReason.TOOL_FAILURE, None)
         decision = with_every_intent(final_state["decision"], final_state.get("intents", ()))
+        decision = leads.ask_consent_instead_of_handoff(final_state["context"], decision)
         if checkout is not None and checkout.status is CheckoutStatus.PENDING:
             decision = payments.while_payment_pending(context, checkout, decision)
         elif (

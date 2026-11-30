@@ -30,6 +30,12 @@ _CONFIRMATION_NODES: dict[WorkflowState, tuple[Node, Node]] = {
         Node.CANCELLATION_CONFIRM,
         Node.CANCELLATION_DECLINE,
     ),
+    WorkflowState.AWAITING_LEAD_CONSENT: (Node.LEAD_CONSENT_GIVEN, Node.LEAD_CONSENT_REFUSED),
+}
+# The node that takes a new lead's free-text answer in each step.
+_LEAD_DETAIL_NODES: dict[WorkflowState, Node] = {
+    WorkflowState.AWAITING_LEAD_NAME: Node.LEAD_NAME,
+    WorkflowState.AWAITING_LEAD_EMAIL: Node.LEAD_EMAIL,
 }
 _SELECTION_NODES: dict[ChoicePurpose, Node] = {
     ChoicePurpose.MAIN_MENU: Node.MENU_SELECTION,
@@ -51,6 +57,7 @@ PENDING_REPLY_DESTINATIONS = [
     Node.CHOICE_NOT_UNDERSTOOD,
     *_SELECTION_NODES.values(),
     *(node for pair in _CONFIRMATION_NODES.values() for node in pair),
+    *_LEAD_DETAIL_NODES.values(),
 ]
 
 
@@ -75,12 +82,15 @@ def end_if_decided(next_node: Node) -> Callable[[TurnState], str]:
 def after_pending_reply(state: TurnState) -> str:
     """Route after pending_reply: end, answer an offered step, or classify the text.
 
-    Returns END when pending_reply decided; the matching YES/NO node for a confirmation;
-    the selection node for the purpose of the offered choices (choice_not_understood when
-    the purpose is unknown) for a picked number; otherwise classify.
+    Returns END when pending_reply decided; the name or email node for a new lead's
+    answer; the matching YES/NO node for a confirmation; the selection node for the
+    purpose of the offered choices (choice_not_understood when the purpose is unknown)
+    for a picked number; otherwise classify.
     """
     if "decision" in state:
         return END
+    if "lead_detail" in state:
+        return _LEAD_DETAIL_NODES[state["context"].state.workflow_state]
     if "confirmation" in state:
         return confirmation_node(state)
     if "choice_id" in state:

@@ -137,6 +137,7 @@ class Settings(BaseSettings):
     enable_booking_writes: bool = False
     enable_cancellation_writes: bool = False
     enable_credit_checkout: bool = False
+    enable_lead_capture: bool = False
 
     @property
     def is_deployed_environment(self) -> bool:
@@ -283,6 +284,7 @@ class Settings(BaseSettings):
                 ("ENABLE_BOOKING_WRITES", self.enable_booking_writes),
                 ("ENABLE_CANCELLATION_WRITES", self.enable_cancellation_writes),
                 ("ENABLE_CREDIT_CHECKOUT", self.enable_credit_checkout),
+                ("ENABLE_LEAD_CAPTURE", self.enable_lead_capture),
             )
             if enabled
         ]

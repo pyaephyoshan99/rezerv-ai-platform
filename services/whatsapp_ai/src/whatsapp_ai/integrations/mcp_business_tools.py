@@ -18,6 +18,7 @@ for the WhatsApp AI is confirmed; they are not renamed on a guess.
 """
 
 import json
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +38,7 @@ from whatsapp_ai.models.business import (
     CreditBalance,
     CreditPackage,
     CustomerBooking,
+    LeadResult,
     MembershipOption,
     PriceItem,
     ScheduleQuery,
@@ -48,6 +50,8 @@ _WRITE_OPERATIONS = frozenset(
         BusinessOperation.CREATE_BOOKING,
         BusinessOperation.CANCEL_BOOKING,
         BusinessOperation.CREATE_CHECKOUT,
+        BusinessOperation.CREATE_LEAD,
+        BusinessOperation.UPDATE_LEAD,
     }
 )
 
@@ -231,6 +235,34 @@ class McpBusinessTools:
             "idempotency_key": idempotency_key,
         }
         return _parse(await self._call(operation, arguments), CheckoutResult, operation)
+
+    async def create_lead(
+        self, studio_id: str, external_id: str, consent_at: datetime, interest: str | None
+    ) -> LeadResult:
+        """Save an unverified sender who agreed to be contacted as a pending lead (create_lead).
+
+        The tool repeats the gateway's verification status; only unverified senders become
+        leads, so it is always false here.
+        """
+        operation = BusinessOperation.CREATE_LEAD
+        arguments = _without_none(
+            business_id=studio_id,
+            external_id=external_id,
+            customer_verified=False,
+            consent_at=consent_at.isoformat(),
+            interest=interest,
+        )
+        return _parse(await self._call(operation, arguments), LeadResult, operation)
+
+    async def update_lead(
+        self, studio_id: str, external_id: str, name: str | None = None, email: str | None = None
+    ) -> LeadResult:
+        """Add the sender's name or email to their pending lead (update_lead)."""
+        operation = BusinessOperation.UPDATE_LEAD
+        arguments = _without_none(
+            business_id=studio_id, external_id=external_id, name=name, email=email
+        )
+        return _parse(await self._call(operation, arguments), LeadResult, operation)
 
     # --- Helpers -----------------------------------------------------------------------
 

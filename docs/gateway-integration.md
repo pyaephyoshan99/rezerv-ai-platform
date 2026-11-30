@@ -24,6 +24,7 @@ what it must do with each response, and what this service never does.
    - duplicate still processing → `no_action` with `duplicate_in_progress`;
    - the same `message_id` in a **different** conversation → `409 message_id_conflict`.
      The stored answer of the other conversation is never returned. Do not retry.
+
    A conversation sending messages too fast, or a studio over its daily LLM budget, also
    gets `no_action` (`rate_limited`, `llm_budget_exceeded`). Do not retry these: the
    message was handled, the AI just stays silent.

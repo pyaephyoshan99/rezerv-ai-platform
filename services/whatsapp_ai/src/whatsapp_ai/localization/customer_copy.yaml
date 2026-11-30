@@ -17,7 +17,7 @@
 # Editing rules (checked at startup; the service will not start if they are broken):
 # - every message needs English (en); th, zh, ja, id, ms and fil may be left out;
 # - keep the {placeholders} exactly as in English;
-# - keep the command words STAFF, MENU, YES and NO in English;
+# - keep the command words STAFF, MENU, YES, NO and SKIP in English;
 # - quote confirmation words: YAML reads bare yes/no/y/n as true/false.
 
 approved_for_production: false
@@ -420,6 +420,24 @@ messages:
     id: Bicara dengan tim kami
     ms: Bercakap dengan pasukan kami
     fil: Makipag-usap sa aming team
+  # New lead (unknown number). Never repeat the sender's name or email in these: replies
+  # are kept for 7 days so a retried message gets the same answer.
+  lead_consent:
+    en: Happy to help! To get you set up, {studio} will save your name and email so our team can contact you about classes. Reply YES to continue or NO to skip.
+  lead_consent_buttons:
+    en: Happy to help! To get you set up, {studio} will save your name and email so our team can contact you about classes. Is that OK?
+  lead_privacy:
+    en: "Privacy: {url}"
+  lead_ask_name:
+    en: Thanks! What's your name?
+  lead_name_invalid:
+    en: Sorry, I didn't catch that. Please reply with just your name.
+  lead_ask_email:
+    en: And your email? Reply SKIP if you'd rather not share it.
+  lead_email_invalid:
+    en: That doesn't look like an email address. Please reply with your email, or SKIP.
+  lead_saved:
+    en: Thank you! I've passed your details to our team, and they'll contact you soon.
 weekday_names:
   en:
   - Monday

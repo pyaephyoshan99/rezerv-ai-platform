@@ -61,6 +61,7 @@ class HandoffStyle(StrEnum):
     STANDARD = "standard"  # "Thanks for reaching out!..." plus a follow-up line.
     NEUTRAL = "neutral"  # Follow-up line only (suspected prompt injection).
     CHECKOUT_LINK_PENDING = "checkout_link_pending"  # "A team member will send a link."
+    LEAD_SAVED = "lead_saved"  # "I've passed your details to our team."
 
 
 @dataclass(frozen=True)

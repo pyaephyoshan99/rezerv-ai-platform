@@ -73,6 +73,7 @@ def handoff_text(
     lead = {
         HandoffStyle.STANDARD: localized(Copy.HANDOFF, language),
         HandoffStyle.CHECKOUT_LINK_PENDING: localized(Copy.CHECKOUT_LINK_UNAVAILABLE, language),
+        HandoffStyle.LEAD_SAVED: localized(Copy.LEAD_SAVED, language),
         HandoffStyle.NEUTRAL: None,
     }[style]
     follow_up = _follow_up_line(policy, policy_context, language, now, always=lead is None)

@@ -137,7 +137,12 @@ def test_claim_lease_must_outlive_decision_deadline_and_lock_wait(
 
 @pytest.mark.parametrize(
     "write_flag",
-    ["enable_booking_writes", "enable_cancellation_writes", "enable_credit_checkout"],
+    [
+        "enable_booking_writes",
+        "enable_cancellation_writes",
+        "enable_credit_checkout",
+        "enable_lead_capture",
+    ],
 )
 def test_write_flags_cannot_be_enabled_without_approved_tools(
     make_settings: SettingsFactory, write_flag: str
@@ -148,7 +153,12 @@ def test_write_flags_cannot_be_enabled_without_approved_tools(
 
 @pytest.mark.parametrize(
     "write_flag",
-    ["enable_booking_writes", "enable_cancellation_writes", "enable_credit_checkout"],
+    [
+        "enable_booking_writes",
+        "enable_cancellation_writes",
+        "enable_credit_checkout",
+        "enable_lead_capture",
+    ],
 )
 def test_write_flags_are_allowed_with_approved_tools(
     make_settings: SettingsFactory, write_flag: str

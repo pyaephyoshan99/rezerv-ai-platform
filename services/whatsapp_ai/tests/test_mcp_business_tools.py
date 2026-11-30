@@ -135,6 +135,29 @@ def build_server(*, schedule_studio: str = STUDIO, balance_customer: str = CUSTO
         return {"business_id": business_id, "customer_id": balance_customer, "credits": 10}
 
     @server.tool()
+    def create_lead(
+        business_id: str,
+        external_id: str,
+        customer_verified: bool,
+        consent_at: str,
+        interest: str | None = None,
+    ) -> dict[str, Any]:
+        received["create_lead"] = {
+            "external_id": external_id,
+            "verified": customer_verified,
+            "consent_at": consent_at,
+            "interest": interest,
+        }
+        return {"lead_id": "lead_1", "status": "pending"}
+
+    @server.tool()
+    def update_lead(
+        business_id: str, external_id: str, name: str | None = None, email: str | None = None
+    ) -> dict[str, Any]:
+        received.setdefault("update_lead", []).append({"name": name, "email": email})
+        return {"lead_id": "lead_1", "status": "pending"}
+
+    @server.tool()
     def record_checkout_payment(checkout_id: str) -> dict[str, Any]:
         return {"status": "paid"}
 
@@ -170,7 +193,7 @@ async def test_approved_tools_file_keeps_only_known_operations(tmp_path: Path) -
     assert "record_checkout_payment" not in names  # Development-only: never callable.
     assert {"get_credit_balance", "get_checkout_status", "create_checkout"} <= names
     writes = {tool.name for tool in approved if not tool.is_read_only}
-    assert writes == {"create_checkout"}
+    assert writes == {"create_checkout", "create_lead", "update_lead"}
 
 
 def test_unreadable_approved_tools_file_is_reported(tmp_path: Path) -> None:
@@ -232,6 +255,31 @@ async def test_checkout_returns_its_id_and_expiry(tmp_path: Path) -> None:
     assert checkout.checkout_id == "chk_1"
     assert checkout.expires_at == NOW + timedelta(minutes=30)
     assert server.received["create_checkout"] == "checkout:studio_101:wa:m1"  # type: ignore[attr-defined]
+
+
+async def test_a_lead_is_created_with_consent_then_given_name_and_email(tmp_path: Path) -> None:
+    server = build_server()
+    client, approved = await tools_for(server, tmp_path)
+    tools = McpBusinessTools(client, approved)
+
+    lead = await tools.create_lead(STUDIO, "wa_anon", consent_at=NOW, interest="book_class")
+    await tools.update_lead(STUDIO, "wa_anon", name="Mya")
+    await tools.update_lead(STUDIO, "wa_anon", email="mya@example.com")
+
+    assert lead.lead_id == "lead_1"
+    assert lead.status == "pending"
+    received = server.received  # type: ignore[attr-defined]
+    assert received["create_lead"] == {
+        "external_id": "wa_anon",
+        "verified": False,
+        "consent_at": NOW.isoformat(),
+        "interest": "book_class",
+    }
+    # Left-out details are not sent, so the backend keeps what it already has.
+    assert received["update_lead"] == [
+        {"name": "Mya", "email": None},
+        {"name": None, "email": "mya@example.com"},
+    ]
 
 
 async def test_checkout_status_and_credit_balance(tmp_path: Path) -> None:

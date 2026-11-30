@@ -115,7 +115,8 @@ booking system, and only when the customer has clearly confirmed.
       manipulation attempt     -> suspected_prompt_injection
       unknown / not possible   -> unsupported_request
       AI or system failure     -> tool_failure
-      unverified customer asks for something private -> lead_pending
+      unverified customer asks for something private -> lead_pending (when the studio
+                               saves new contacts, after asking consent, name and email)
 11. Doing the work:
       - Information questions are answered from trusted facts only (studio settings or
         Rezerv data). The AI model writes the answer in the customer's language, then
@@ -182,7 +183,7 @@ them keep the defaults (details: docs/ai-agent-settings.md).
                       answer a message the team has not answered within 5-30 minutes.
   Who it talks to     Everyone (new numbers too) or members only.
   What it can do      Answer questions, book classes, cancel, send purchase links, save
-                      new contacts to Leads (saving leads is done by Rezerv).
+                      new contacts to Leads (the AI asks consent, name and email).
   Always staff        Refunds, membership freezes, payment problems and complaints;
                       the studio cannot change this.
   Hand over when      The client asks for a person or the AI cannot do it (always), and

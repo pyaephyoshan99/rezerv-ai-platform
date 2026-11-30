@@ -108,7 +108,8 @@ Concurrency
                                awaiting_cancellation_selection,
                                awaiting_cancellation_confirmation,
                                awaiting_credit_package_selection, checkout_link_issued,
-                               human_handoff, completed
+                               awaiting_lead_consent, awaiting_lead_name,
+                               awaiting_lead_email, human_handoff, completed
       language               The customer's language code (en, th, ko, ...) or null
       offered_choices        The ids behind a numbered list; reply "2" picks the
                              second id. Ids only, never text
@@ -119,6 +120,12 @@ Concurrency
       selected_occurrence_id The class session being booked, or null
       selected_booking_id    The booking being cancelled, or null
       selected_package_id    The credit package being bought, or null
+      lead_interest          What an unknown sender asked for (an intent such as
+                             book_class), saved with their lead, or null
+      lead_capture_done      Whether the sender answered the new-lead questions (or
+                             said NO), so they are not asked again. The name and
+                             email they give go straight to Rezerv (update_lead) and
+                             are never stored here or repeated in a reply
       highest_state_version  The highest gateway state_version seen. When the gateway
                              sends a higher one (staff took over and handed back),
                              old menus and YES/NO are dropped

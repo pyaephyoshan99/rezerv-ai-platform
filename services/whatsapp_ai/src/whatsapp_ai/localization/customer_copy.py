@@ -22,7 +22,7 @@ import yaml
 from whatsapp_ai.models.domain import Language, LanguageCode, has_prewritten_text
 
 COPY_FILE = Path(__file__).with_name("customer_copy.yaml")
-COMMAND_WORDS = ("STAFF", "MENU", "YES", "NO")
+COMMAND_WORDS = ("STAFF", "MENU", "YES", "NO", "SKIP")
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")
 
 
@@ -77,6 +77,14 @@ class Copy(StrEnum):
     MENU_BUSINESS_HOURS = "menu_business_hours"
     MENU_LOCATION = "menu_location"
     MENU_STAFF = "menu_staff"
+    LEAD_CONSENT = "lead_consent"
+    LEAD_CONSENT_BUTTONS = "lead_consent_buttons"
+    LEAD_PRIVACY = "lead_privacy"
+    LEAD_ASK_NAME = "lead_ask_name"
+    LEAD_NAME_INVALID = "lead_name_invalid"
+    LEAD_ASK_EMAIL = "lead_ask_email"
+    LEAD_EMAIL_INVALID = "lead_email_invalid"
+    LEAD_SAVED = "lead_saved"
 
 
 class CopyFileError(Exception):

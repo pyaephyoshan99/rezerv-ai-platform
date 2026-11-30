@@ -10,7 +10,7 @@ from whatsapp_ai.models.business import BusinessOperation
 from whatsapp_ai.models.decisions import Decision
 from whatsapp_ai.models.domain import ChoicePurpose, Intent, WorkflowState
 from whatsapp_ai.orchestration.turn_context import MENU_CHOICE_TTL, TurnContext
-from whatsapp_ai.orchestration.workflows.booking import booking_blocker
+from whatsapp_ai.orchestration.workflows.booking import booking_blocker, browses_as_new_lead
 from whatsapp_ai.orchestration.workflows.cancellation import cancellation_blocker
 from whatsapp_ai.orchestration.workflows.credits import checkout_blocker
 
@@ -37,7 +37,7 @@ def available_menu_intents(context: TurnContext) -> list[Intent]:
             Intent.CLASS_SCHEDULE,
             information_ok and context.supports_all(BusinessOperation.LIST_SCHEDULE),
         ),
-        (Intent.BOOK_CLASS, booking_blocker(context) is None),
+        (Intent.BOOK_CLASS, booking_blocker(context) is None or browses_as_new_lead(context)),
         (Intent.CANCEL_CLASS, cancellation_blocker(context) is None),
         (Intent.BUY_CREDITS, checkout_blocker(context) is None),
         (Intent.PRICING, information_ok and context.supports_all(BusinessOperation.GET_PRICING)),

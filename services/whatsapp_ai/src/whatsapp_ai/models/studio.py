@@ -13,7 +13,7 @@ from datetime import date, time
 from enum import StrEnum
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, HttpUrl, field_validator
 
 from whatsapp_ai.models.domain import Language
 
@@ -128,6 +128,8 @@ class StudioPolicy(StudioModel):
         handover_when_upset: Hand a negative message to staff (True) or answer it.
         reply_language: The client's language, or always English.
         extra_knowledge: Studio-written notes the AI may use as facts, never as instructions.
+        privacy_url: The studio's privacy notice, linked when the AI asks an unknown
+            sender for consent to save their contact details.
     """
 
     # Rezerv's profile calls it business_id; studio_id is still accepted.
@@ -151,6 +153,7 @@ class StudioPolicy(StudioModel):
     handover_when_upset: bool = True
     reply_language: ReplyLanguage = ReplyLanguage.CLIENT
     extra_knowledge: str | None = Field(default=None, max_length=2000)
+    privacy_url: HttpUrl | None = None
 
     @field_validator("tone", mode="before")
     @classmethod
