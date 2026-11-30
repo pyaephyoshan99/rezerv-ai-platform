@@ -1,0 +1,513 @@
+# Fixed customer-facing text in the prewritten languages (FR-03, FR-07, FR-23).
+#
+# Customers may write in any language. For a language not listed here, this English text
+# is machine-translated at runtime and checked with the same rules
+# (services/whatsapp_ai/src/whatsapp_ai/localization/fixed_text_translations.py).
+#
+# Adding a message: English is enough. A language line left out (th, zh, ja, id, ms, fil)
+# is machine-translated from English at runtime, checked, saved, and English until then.
+# Review those with `python -m whatsapp_ai.cli.review_translations export --language th ...` and
+# paste the checked text here; written text here always wins.
+#
+# REVIEW STATUS: DRAFT. English follows the specification. All other languages are
+# unapproved drafts that need native-speaker and Rezerv approval
+# (docs/decisions-and-open-questions.md, D-13). Set approved_for_production to true only after
+# that review; production startup refuses to run until then.
+#
+# Editing rules (checked at startup; the service will not start if they are broken):
+# - every message needs English (en); th, zh, ja, id, ms and fil may be left out;
+# - keep the {placeholders} exactly as in English;
+# - keep the command words STAFF, MENU, YES and NO in English;
+# - quote confirmation words: YAML reads bare yes/no/y/n as true/false.
+
+approved_for_production: false
+messages:
+  disclosure:
+    en: "Hi! 👋 I'm Rezerv AI, here to help you with {studio}. If you'd prefer to chat with our team, just type STAFF anytime."
+    th: "สวัสดีค่ะ/ครับ! 👋 ฉันคือ Rezerv AI พร้อมช่วยเหลือคุณเกี่ยวกับ {studio} หากต้องการพูดคุยกับทีมงาน พิมพ์ STAFF ได้ทุกเมื่อ"
+    zh: "您好！👋 我是 Rezerv AI，很高兴为您提供 {studio} 的相关帮助。如果您想与工作人员沟通，随时回复 STAFF 即可。"
+    ja: "こんにちは！👋 {studio} のご案内をする Rezerv AI です。スタッフへのご相談をご希望の場合は、いつでも STAFF と入力してください。"
+    id: "Halo! 👋 Saya Rezerv AI, siap membantu Anda dengan layanan {studio}. Jika ingin berbicara dengan tim kami, ketik STAFF kapan saja."
+    ms: "Hai! 👋 Saya Rezerv AI, sedia membantu anda tentang {studio}. Jika anda lebih suka bercakap dengan pasukan kami, taip STAFF pada bila-bila masa."
+    fil: "Hi! 👋 Ako ang Rezerv AI, handang tumulong sa iyo tungkol sa {studio}. Kung gusto mong makausap ang aming team, i-type lang ang STAFF anumang oras."
+  staff_instruction:
+    en: Reply STAFF to speak to our team.
+    th: พิมพ์ STAFF เพื่อคุยกับทีมงานของเรา
+    zh: 回复 STAFF 联系我们的团队。
+    ja: スタッフと話すには STAFF と返信してください。
+    id: Balas STAFF untuk berbicara dengan tim kami.
+    ms: Balas STAFF untuk bercakap dengan pasukan kami.
+    fil: I-reply ang STAFF para makausap ang aming team.
+  handoff:
+    en: Thanks for reaching out! I've shared your message with our team. They'll get back to you here as soon as they can.
+    th: ขอบคุณที่ติดต่อมาค่ะ/ครับ! ส่งข้อความของคุณให้ทีมงานแล้ว ทีมงานจะตอบกลับที่นี่โดยเร็วที่สุดเท่าที่ทำได้
+    zh: 感谢您的联系！我已将您的消息转交给团队，他们会尽快在这里回复您。
+    ja: ご連絡ありがとうございます！メッセージをスタッフに共有しました。対応できるようになり次第、こちらで返信いたします。
+    id: Terima kasih sudah menghubungi kami! Pesan Anda sudah saya teruskan ke tim. Mereka akan membalas di sini sesegera mungkin.
+    ms: Terima kasih kerana menghubungi kami! Mesej anda telah disampaikan kepada pasukan kami. Mereka akan membalas di sini secepat mungkin.
+    fil: Salamat sa pag-message! Naipasa ko na ang mensahe mo sa aming team. Sasagot sila rito sa lalong madaling panahon.
+  follow_up_at_opening:
+    en: I'll have the team get back to you when we open at {opening}.
+    th: ทีมงานจะติดต่อกลับเมื่อเราเปิดทำการ {opening}
+    zh: 我们将于 {opening} 开门后由团队回复您。
+    ja: '{opening} の営業開始後にスタッフからご連絡いたします。'
+    id: Tim kami akan menghubungi Anda saat kami buka pada {opening}.
+    ms: Pasukan kami akan menghubungi anda apabila kami dibuka pada {opening}.
+    fil: Babalikan ka ng aming team pagbukas namin sa {opening}.
+  follow_up_when_available:
+    en: I'll ask our team to follow up when they're available.
+    th: ทีมงานจะติดต่อกลับเมื่อสะดวก
+    zh: 我会请团队在有空时跟进。
+    ja: スタッフの対応が可能になり次第、ご連絡いたします。
+    id: Saya akan meminta tim kami untuk menindaklanjuti saat mereka tersedia.
+    ms: Saya akan meminta pasukan kami membuat susulan apabila mereka ada.
+    fil: Hihilingin ko sa aming team na sumagot kapag available na sila.
+  greeting:
+    en: Hey there! 👋 How can I help you today? Ask me about classes, bookings, or memberships, or type MENU to explore your options.
+    th: สวัสดีค่ะ/ครับ! 👋 วันนี้ให้ช่วยเรื่องอะไรดีคะ/ครับ? ถามเกี่ยวกับคลาส การจอง หรือสมาชิกได้เลย หรือพิมพ์ MENU เพื่อดูตัวเลือก
+    zh: 嗨！👋 今天有什么可以帮您？您可以询问课程、预约或会员信息，也可以回复 MENU 查看选项。
+    ja: こんにちは！👋 今日はどのようなご用件でしょうか？クラス、予約、会員プランについてお気軽にご質問ください。MENU と入力すると選択肢を確認できます。
+    id: Hai! 👋 Ada yang bisa saya bantu hari ini? Tanyakan tentang kelas, pemesanan, atau keanggotaan, atau ketik MENU untuk melihat pilihan.
+    ms: Hai! 👋 Ada yang boleh saya bantu hari ini? Tanya tentang kelas, tempahan atau keahlian, atau taip MENU untuk melihat pilihan.
+    fil: Hi! 👋 Paano kita matutulungan ngayon? Puwede kang magtanong tungkol sa mga klase, booking, o membership, o i-type ang MENU para makita ang mga opsyon.
+  menu_header:
+    en: 'What would you like to do today? 😊'
+    th: 'วันนี้คุณอยากทำอะไรดีคะ/ครับ? 😊'
+    zh: 今天您想做些什么呢？😊
+    ja: 今日は何をご希望ですか？😊
+    id: 'Apa yang ingin Anda lakukan hari ini? 😊'
+    ms: 'Apa yang anda ingin lakukan hari ini? 😊'
+    fil: 'Ano ang gusto mong gawin ngayon? 😊'
+  reply_with_number:
+    en: "Just reply with the number of your choice."
+    th: "ตอบกลับด้วยหมายเลขที่คุณเลือกได้เลย"
+    zh: "回复您选择的编号即可。"
+    ja: "ご希望の番号を返信してください。"
+    id: "Cukup balas dengan nomor pilihan Anda."
+    ms: "Balas sahaja dengan nombor pilihan anda."
+    fil: "I-reply lang ang numero ng napili mo."
+  # Labels of tappable choices (WhatsApp: at most 20 characters).
+  see_options_button:
+    en: "See options"
+    th: "ดูตัวเลือก"
+    zh: "查看选项"
+    ja: "メニューを見る"
+    id: "Lihat pilihan"
+    ms: "Lihat pilihan"
+    fil: "Tingnan ang pagpipilian"
+  see_classes_button:
+    en: "See classes"
+    th: "ดูคลาส"
+    zh: "查看课程"
+    ja: "クラスを見る"
+    id: "Lihat kelas"
+    ms: "Lihat kelas"
+    fil: "Tingnan ang klase"
+  see_bookings_button:
+    en: "See bookings"
+    th: "ดูการจอง"
+    zh: "查看预约"
+    ja: "予約を見る"
+    id: "Lihat pemesanan"
+    ms: "Lihat tempahan"
+    fil: "Tingnan ang booking"
+  see_packages_button:
+    en: "See packages"
+    th: "ดูแพ็กเกจ"
+    zh: "查看套餐"
+    ja: "パッケージを見る"
+    id: "Lihat paket"
+    ms: "Lihat pakej"
+    fil: "Tingnan ang package"
+  # The YES/NO questions for when Yes and No are shown as buttons (no "reply YES").
+  confirm_booking_buttons:
+    en: "Great choice! Here's your class:\n{summary}\n\nShall I book it for you?"
+    th: "เยี่ยมเลย! นี่คือคลาสที่คุณเลือก:\n{summary}\n\nให้จองเลยไหมคะ/ครับ?"
+    zh: "好的！这是您选择的课程：\n{summary}\n\n需要我为您预约吗？"
+    ja: "いいですね！選択されたクラスはこちらです：\n{summary}\n\n予約してよろしいですか？"
+    id: "Pilihan bagus! Ini kelas Anda:\n{summary}\n\nMau saya pesankan?"
+    ms: "Pilihan yang bagus! Ini kelas anda:\n{summary}\n\nMahu saya tempahkan?"
+    fil: "Magandang pili! Ito ang klase mo:\n{summary}\n\nI-book ko na ba?"
+  confirm_cancellation_buttons:
+    en: "Just checking, you'd like to cancel this booking:\n{summary}\n\n{terms}\n\nShall I cancel it?"
+    th: "ขอยืนยันอีกครั้ง คุณต้องการยกเลิกการจองนี้:\n{summary}\n\n{terms}\n\nให้ยกเลิกเลยไหมคะ/ครับ?"
+    zh: "确认一下，您要取消这个预约：\n{summary}\n\n{terms}\n\n需要我为您取消吗？"
+    ja: "念のため確認です。こちらのご予約をキャンセルしますか：\n{summary}\n\n{terms}\n\nキャンセルしてよろしいですか？"
+    id: "Sekadar memastikan, Anda ingin membatalkan pemesanan ini:\n{summary}\n\n{terms}\n\nMau saya batalkan?"
+    ms: "Sekadar mengesahkan, anda mahu membatalkan tempahan ini:\n{summary}\n\n{terms}\n\nMahu saya batalkan?"
+    fil: "Para sigurado, gusto mong kanselahin ang booking na ito:\n{summary}\n\n{terms}\n\nKakanselahin ko na ba?"
+  yes_button:
+    en: "Yes"
+    th: "ใช่"
+    zh: "是"
+    ja: "はい"
+    id: "Ya"
+    ms: "Ya"
+    fil: "Oo"
+  no_button:
+    en: "No"
+    th: "ไม่"
+    zh: "否"
+    ja: "いいえ"
+    id: "Tidak"
+    ms: "Tidak"
+    fil: "Hindi"
+  choice_not_understood:
+    en: Sorry, I didn't quite catch that! 😊 Please choose one of the numbers above, or type MENU to start again.
+    th: ขออภัยค่ะ/ครับ ยังไม่เข้าใจตัวเลือกนั้น 😊 กรุณาเลือกหมายเลขด้านบน หรือพิมพ์ MENU เพื่อเริ่มใหม่
+    zh: 抱歉，我没太明白您的选择！😊 请回复上方的数字，或输入 MENU 重新开始。
+    ja: すみません、選択内容を確認できませんでした 😊 上の番号から選ぶか、MENU と入力して最初からやり直してください。
+    id: Maaf, saya belum menangkap pilihan Anda! 😊 Pilih salah satu nomor di atas atau ketik MENU untuk mulai lagi.
+    ms: Maaf, saya kurang faham pilihan anda! 😊 Sila pilih salah satu nombor di atas atau taip MENU untuk mula semula.
+    fil: Sorry, hindi ko masyadong naintindihan ang pinili mo! 😊 Pumili ng isa sa mga numero sa itaas, o i-type ang MENU para magsimula ulit.
+  choices_expired:
+    en: "Sorry, that list has expired. Type MENU and I'll show you the options again."
+    th: "ขออภัย รายการนั้นหมดอายุแล้ว พิมพ์ MENU แล้วจะแสดงตัวเลือกให้อีกครั้ง"
+    zh: "抱歉，该列表已过期。回复 MENU，我会再次为您显示选项。"
+    ja: "申し訳ありません、そのリストは期限切れです。MENU と入力していただければ、もう一度選択肢をお見せします。"
+    id: "Maaf, daftar itu sudah kedaluwarsa. Ketik MENU dan saya akan menampilkan pilihannya lagi."
+    ms: "Maaf, senarai itu telah tamat tempoh. Taip MENU dan saya akan tunjukkan pilihan sekali lagi."
+    fil: "Paumanhin, expired na ang listahang iyon. I-type ang MENU at ipapakita ko ulit ang mga pagpipilian."
+  no_matching_classes:
+    en: Sorry, I couldn't find a class matching your request. Would you like to try another day or explore other classes? Type MENU to see your options.
+    th: ขออภัยค่ะ/ครับ ไม่พบคลาสที่ตรงกับคำขอ ลองเลือกวันอื่นหรือดูคลาสอื่นไหมคะ/ครับ? พิมพ์ MENU เพื่อดูตัวเลือก
+    zh: 抱歉，暂时没有找到符合您要求的课程。要不要换一天试试，或看看其他课程？回复 MENU 查看选项。
+    ja: 申し訳ありません。ご希望に合うクラスが見つかりませんでした。別の日やほかのクラスもお探ししますか？MENU と入力すると選択肢を確認できます。
+    id: Maaf, saya belum menemukan kelas yang sesuai. Mau coba hari lain atau melihat kelas lainnya? Ketik MENU untuk melihat pilihan.
+    ms: Maaf, saya tidak menemui kelas yang sepadan. Mahu cuba hari lain atau lihat kelas lain? Taip MENU untuk melihat pilihan.
+    fil: Sorry, wala akong nahanap na klaseng tugma sa hinahanap mo. Gusto mo bang sumubok ng ibang araw o tumingin ng ibang klase? I-type ang MENU para sa mga 
+      opsyon.
+  select_class:
+    en: Sure! Which class would you like to join?
+    th: ได้เลยค่ะ/ครับ! อยากเข้าร่วมคลาสไหนคะ/ครับ?
+    zh: 当然可以！您想参加哪一节课？
+    ja: もちろんです！どのクラスに参加されたいですか？
+    id: Tentu! Kelas mana yang ingin Anda ikuti?
+    ms: Boleh! Kelas mana yang anda ingin sertai?
+    fil: Sure! Aling klase ang gusto mong salihan?
+  class_not_bookable:
+    en: Sorry, this class isn't available for booking right now. Type MENU to book a different class.
+    th: ขออภัยค่ะ/ครับ ตอนนี้ยังจองคลาสนี้ไม่ได้ พิมพ์ MENU เพื่อจองคลาสอื่นได้เลย
+    zh: 抱歉，这节课目前无法预约。回复 MENU 可预约其他课程。
+    ja: 申し訳ありません。このクラスは現在予約できません。ほかのクラスを予約するには MENU と入力してください。
+    id: Maaf, kelas ini belum bisa dipesan saat ini. Ketik MENU untuk memesan kelas lain.
+    ms: Maaf, kelas ini tidak boleh ditempah buat masa ini. Taip MENU untuk menempah kelas lain.
+    fil: Sorry, hindi puwedeng i-book ang klaseng ito sa ngayon. I-type ang MENU para mag-book ng ibang klase.
+  availability_spots:
+    en: "{summary}\nSpots left: {spots}"
+    th: "{summary}\nที่ว่างเหลือ: {spots}"
+    zh: "{summary}\n剩余名额：{spots}"
+    ja: "{summary}\n残り席数：{spots}"
+    id: "{summary}\nSisa tempat: {spots}"
+    ms: "{summary}\nBaki tempat: {spots}"
+    fil: "{summary}\nNatitirang puwesto: {spots}"
+  availability_open:
+    en: "{summary}\nStill has spots available"
+    th: "{summary}\nยังมีที่ว่าง"
+    zh: "{summary}\n仍有名额"
+    ja: "{summary}\nまだ空きがあります"
+    id: "{summary}\nMasih ada tempat"
+    ms: "{summary}\nMasih ada tempat kosong"
+    fil: "{summary}\nMay bakante pa"
+  availability_full:
+    en: "{summary}\nFully booked"
+    th: "{summary}\nเต็มแล้ว"
+    zh: "{summary}\n已满"
+    ja: "{summary}\n満席です"
+    id: "{summary}\nSudah penuh"
+    ms: "{summary}\nSudah penuh"
+    fil: "{summary}\nPuno na"
+  confirm_booking:
+    en: "Great choice! Here's your class:\n{summary}\n\nShall I book it for you? Reply YES to confirm or NO to cancel."
+    th: "เยี่ยมเลย! นี่คือคลาสที่คุณเลือก:\n{summary}\n\nให้จองเลยไหมคะ/ครับ? ตอบ YES เพื่อยืนยัน หรือ NO เพื่อยกเลิก"
+    zh: "好的！这是您选择的课程：\n{summary}\n\n需要我为您预约吗？回复 YES 确认，或回复 NO 取消。"
+    ja: "いいですね！選択されたクラスはこちらです：\n{summary}\n\n予約してよろしいですか？確定する場合は YES、やめる場合は NO と返信してください。"
+    id: "Pilihan bagus! Ini kelas Anda:\n{summary}\n\nMau saya pesankan? Balas YES untuk konfirmasi atau NO untuk membatalkan."
+    ms: "Pilihan yang bagus! Ini kelas anda:\n{summary}\n\nMahu saya tempahkan? Balas YES untuk sahkan atau NO untuk batalkan."
+    fil: "Magandang pili! Ito ang klase mo:\n{summary}\n\nI-book ko na ba? I-reply ang YES para kumpirmahin o NO para kanselahin."
+  booking_confirmed:
+    en: 'You''re all set! 🎉 Your booking is confirmed. Here are your class details:
+
+
+      {summary}'
+    th: 'เรียบร้อยแล้วค่ะ/ครับ! 🎉 ยืนยันการจองของคุณแล้ว รายละเอียดคลาสมีดังนี้:
+
+
+      {summary}'
+    zh: '一切就绪！🎉 您的预约已确认。以下是课程详情：
+
+
+      {summary}'
+    ja: 'ご予約が確定しました！🎉 クラスの詳細はこちらです。
+
+
+      {summary}'
+    id: 'Berhasil! 🎉 Pemesanan Anda sudah dikonfirmasi. Berikut detail kelasnya:
+
+
+      {summary}'
+    ms: 'Semuanya selesai! 🎉 Tempahan anda telah disahkan. Berikut butiran kelas anda:
+
+
+      {summary}'
+    fil: 'All set na! 🎉 Confirmed na ang booking mo. Narito ang detalye ng klase:
+
+
+      {summary}'
+  booking_not_made:
+    en: "No problem, I haven't booked anything. Just let me know if you'd like another class!"
+    th: "ไม่เป็นไรค่ะ/ครับ ยังไม่ได้จองอะไร หากต้องการคลาสอื่นบอกได้เลย"
+    zh: "没问题，我没有为您预约。如果想看看其他课程，随时告诉我！"
+    ja: "かしこまりました。予約はしていません。ほかのクラスをご希望でしたら、お気軽にどうぞ！"
+    id: "Tidak masalah, saya belum memesan apa pun. Kabari saja kalau ingin kelas lain!"
+    ms: "Tiada masalah, saya belum membuat sebarang tempahan. Beritahu sahaja jika anda mahu kelas lain!"
+    fil: "Walang problema, wala akong na-book. Sabihan mo lang ako kung gusto mo ng ibang klase!"
+  select_booking_to_cancel:
+    en: Of course! Which booking would you like to cancel?
+    th: ได้เลยค่ะ/ครับ ต้องการยกเลิกการจองรายการไหนคะ/ครับ?
+    zh: 好的！您想取消哪一笔预约？
+    ja: 承知しました。どの予約をキャンセルされますか？
+    id: Tentu! Pemesanan mana yang ingin Anda batalkan?
+    ms: Baik! Tempahan yang mana anda ingin batalkan?
+    fil: Sige! Aling booking ang gusto mong kanselahin?
+  no_cancellable_bookings:
+    en: "I couldn't find any upcoming bookings you can cancel."
+    th: "ไม่พบการจองที่กำลังจะมาถึงที่สามารถยกเลิกได้"
+    zh: "没有找到可以取消的即将到来的预约。"
+    ja: "キャンセルできる今後のご予約は見つかりませんでした。"
+    id: "Saya tidak menemukan pemesanan mendatang yang bisa dibatalkan."
+    ms: "Saya tidak menemui tempahan akan datang yang boleh dibatalkan."
+    fil: "Wala akong nakitang paparating na booking na puwede mong kanselahin."
+  confirm_cancellation:
+    en: "Just checking, you'd like to cancel this booking:\n{summary}\n\n{terms}\n\nReply YES to cancel it or NO to keep it."
+    th: "ขอยืนยันอีกครั้ง คุณต้องการยกเลิกการจองนี้:\n{summary}\n\n{terms}\n\nตอบ YES เพื่อยกเลิก หรือ NO เพื่อเก็บการจองไว้"
+    zh: "确认一下，您要取消这个预约：\n{summary}\n\n{terms}\n\n回复 YES 取消预约，或回复 NO 保留预约。"
+    ja: "念のため確認です。こちらのご予約をキャンセルしますか：\n{summary}\n\n{terms}\n\nキャンセルする場合は YES、そのままにする場合は NO と返信してください。"
+    id: "Sekadar memastikan, Anda ingin membatalkan pemesanan ini:\n{summary}\n\n{terms}\n\nBalas YES untuk membatalkan atau NO untuk tetap menyimpannya."
+    ms: "Sekadar mengesahkan, anda mahu membatalkan tempahan ini:\n{summary}\n\n{terms}\n\nBalas YES untuk batalkan atau NO untuk kekalkan."
+    fil: "Para sigurado, gusto mong kanselahin ang booking na ito:\n{summary}\n\n{terms}\n\nI-reply ang YES para kanselahin o NO para panatilihin ito."
+  cancellation_confirmed:
+    en: "Done! Your booking has been cancelled:\n\n{summary}"
+    th: "เรียบร้อยแล้ว! ยกเลิกการจองของคุณแล้ว:\n\n{summary}"
+    zh: "已完成！您的预约已取消：\n\n{summary}"
+    ja: "完了しました！ご予約をキャンセルしました：\n\n{summary}"
+    id: "Selesai! Pemesanan Anda sudah dibatalkan:\n\n{summary}"
+    ms: "Selesai! Tempahan anda telah dibatalkan:\n\n{summary}"
+    fil: "Tapos na! Nakansela na ang booking mo:\n\n{summary}"
+  cancellation_not_made:
+    en: "No problem, your booking stays as it is. 😊"
+    th: "ไม่เป็นไรค่ะ/ครับ การจองของคุณยังอยู่เหมือนเดิม 😊"
+    zh: "没问题，您的预约保持不变。😊"
+    ja: "かしこまりました。ご予約はそのままです。😊"
+    id: "Tidak masalah, pemesanan Anda tetap seperti semula. 😊"
+    ms: "Tiada masalah, tempahan anda kekal seperti biasa. 😊"
+    fil: "Walang problema, mananatili ang booking mo. 😊"
+  select_credit_package:
+    en: Ready for more classes? 💪 Let's find the right credit package for you! Which package would you like?
+    th: พร้อมสำหรับคลาสต่อไปไหมคะ/ครับ? 💪 มาดูแพ็กเกจเครดิตที่เหมาะกับคุณกัน ต้องการแพ็กเกจไหนคะ/ครับ?
+    zh: 准备好参加更多课程了吗？💪 一起来看看适合您的课时套餐吧！您想选择哪一种？
+    ja: 次のクラスも楽しみましょう！💪 ご希望のクレジットパッケージはどちらですか？
+    id: Siap ikut lebih banyak kelas? 💪 Yuk, cari paket kredit yang cocok! Paket mana yang Anda inginkan?
+    ms: Bersedia untuk lebih banyak kelas? 💪 Jom cari pakej kredit yang sesuai! Pakej mana yang anda mahu?
+    fil: Ready ka na ba sa mas marami pang klase? 💪 Hanapin natin ang tamang credit package para sa iyo! Aling package ang gusto mo?
+  checkout_link:
+    en: 'Here is your secure checkout link:
+
+      {url}'
+    th: 'ลิงก์ชำระเงินที่ปลอดภัยของคุณ:
+
+      {url}'
+    zh: '这是您的安全付款链接：
+
+      {url}'
+    ja: '安全なお支払いリンクはこちらです：
+
+      {url}'
+    id: 'Berikut tautan pembayaran aman Anda:
+
+      {url}'
+    ms: 'Berikut pautan pembayaran selamat anda:
+
+      {url}'
+    fil: 'Narito ang iyong secure na checkout link:
+
+      {url}'
+  checkout_link_unavailable:
+    en: A team member will send you a secure payment link shortly.
+    th: ทีมงานจะส่งลิงก์ชำระเงินที่ปลอดภัยให้คุณในไม่ช้า
+    zh: 我们的团队成员将很快向您发送安全付款链接。
+    ja: まもなくスタッフから安全なお支払いリンクをお送りします。
+    id: Anggota tim kami akan segera mengirimkan tautan pembayaran yang aman.
+    ms: Ahli pasukan kami akan menghantar pautan pembayaran yang selamat sebentar lagi.
+    fil: Magpapadala ang isa sa aming team ng secure na payment link sa lalong madaling panahon.
+  checkout_link_expiry:
+    en: This link is valid until {time}.
+  payment_received:
+    en: Payment received, thank you! ✅
+  payment_pending:
+    en: We haven't received your payment yet. Please finish it with the link I sent, which is valid until {time}, then send me a message.
+  credits_left:
+    en: "Your credits: {credits}"
+  menu_class_schedule:
+    en: Class schedule
+    th: ตารางคลาส
+    zh: 课程表
+    ja: クラススケジュール
+    id: Jadwal kelas
+    ms: Jadual kelas
+    fil: Iskedyul ng klase
+  menu_book_class:
+    en: Book a class
+    th: จองคลาส
+    zh: 预约课程
+    ja: クラスを予約
+    id: Pesan kelas
+    ms: Tempah kelas
+    fil: Mag-book ng klase
+  menu_cancel_class:
+    en: Cancel a booking
+    th: ยกเลิกการจอง
+    zh: 取消预约
+    ja: 予約をキャンセル
+    id: Batalkan pemesanan
+    ms: Batalkan tempahan
+    fil: Kanselahin ang booking
+  menu_buy_credits:
+    en: Buy class credits
+    th: ซื้อเครดิตคลาส
+    zh: 购买课时
+    ja: クレジットを購入
+    id: Beli kredit kelas
+    ms: Beli kredit kelas
+    fil: Bumili ng class credits
+  menu_pricing:
+    en: Prices
+    th: ราคา
+    zh: 价格
+    ja: 料金
+    id: Harga
+    ms: Harga
+    fil: Mga presyo
+  menu_memberships:
+    en: Memberships
+    th: สมาชิก
+    zh: 会员
+    ja: メンバーシップ
+    id: Keanggotaan
+    ms: Keahlian
+    fil: Mga membership
+  menu_business_hours:
+    en: Opening hours
+    th: เวลาทำการ
+    zh: 营业时间
+    ja: 営業時間
+    id: Jam buka
+    ms: Waktu operasi
+    fil: Oras ng operasyon
+  menu_location:
+    en: Location
+    th: สถานที่
+    zh: 地址
+    ja: 所在地
+    id: Lokasi
+    ms: Lokasi
+    fil: Lokasyon
+  menu_staff:
+    en: Speak to our team
+    th: คุยกับทีมงาน
+    zh: 联系我们的团队
+    ja: スタッフと話す
+    id: Bicara dengan tim kami
+    ms: Bercakap dengan pasukan kami
+    fil: Makipag-usap sa aming team
+weekday_names:
+  en:
+  - Monday
+  - Tuesday
+  - Wednesday
+  - Thursday
+  - Friday
+  - Saturday
+  - Sunday
+  th:
+  - วันจันทร์
+  - วันอังคาร
+  - วันพุธ
+  - วันพฤหัสบดี
+  - วันศุกร์
+  - วันเสาร์
+  - วันอาทิตย์
+  zh:
+  - 星期一
+  - 星期二
+  - 星期三
+  - 星期四
+  - 星期五
+  - 星期六
+  - 星期日
+  ja:
+  - 月曜日
+  - 火曜日
+  - 水曜日
+  - 木曜日
+  - 金曜日
+  - 土曜日
+  - 日曜日
+  id:
+  - Senin
+  - Selasa
+  - Rabu
+  - Kamis
+  - Jumat
+  - Sabtu
+  - Minggu
+  ms:
+  - Isnin
+  - Selasa
+  - Rabu
+  - Khamis
+  - Jumaat
+  - Sabtu
+  - Ahad
+  fil:
+  - Lunes
+  - Martes
+  - Miyerkules
+  - Huwebes
+  - Biyernes
+  - Sabado
+  - Linggo
+confirmation_words:
+  affirmative:
+  - iya
+  - oo
+  - opo
+  - ok
+  - okay
+  - sure
+  - y
+  - ya
+  - yeah
+  - yep
+  - 'yes'
+  - ยืนยัน
+  - ใช่
+  - はい
+  - 是
+  - 是的
+  - 确认
+  negative:
+  - hindi
+  - huwag
+  - n
+  - nah
+  - 'no'
+  - nope
+  - tak
+  - tidak
+  - ไม่
+  - ไม่ใช่
+  - いいえ
+  - 不
+  - 不是
+  - 否

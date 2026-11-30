@@ -1,0 +1,12 @@
+# Only the lockfile, the workspace pyproject files, README, .python-version and the
+# source the image builds.
+*
+!pyproject.toml
+!uv.lock
+!.python-version
+!README.md
+!packages/*/pyproject.toml
+!packages/*/src/
+!services/*/pyproject.toml
+!services/*/src/
+**/__pycache__

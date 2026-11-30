@@ -1,0 +1,29 @@
+[project]
+name = "rezerv-whatsapp-ai"
+version = "0.1.0"
+description = "Rezerv WhatsApp AI: text-only studio support and booking assistant behind the gateway."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "rezerv-common",
+    "anthropic==2.8.0",
+    "fastapi==0.162.0",
+    "httpx2==2.16.0",
+    "langgraph==1.2.20",
+    "langsmith==0.14.17",  # imported directly: tracing is forced off per graph run
+    "mcp==2.3.0",
+    "pydantic==2.14.2",
+    "pydantic-settings==2.16.2",
+    "pyyaml==6.0.3",
+    "tzdata==2026.6",
+    "uvicorn==0.54.0",
+]
+
+[tool.uv.sources]
+rezerv-common = { workspace = true }
+
+[tool.uv.build-backend]
+module-name = "whatsapp_ai"
+
+[build-system]
+requires = ["uv_build>=0.9.22,<0.10.0"]
+build-backend = "uv_build"

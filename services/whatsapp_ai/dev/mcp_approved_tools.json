@@ -1,0 +1,1384 @@
+[
+  {
+    "input_schema": {
+      "properties": {
+        "booking_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Booking Id",
+          "type": "string"
+        },
+        "business_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Business Id",
+          "type": "string"
+        },
+        "customer_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Customer Id",
+          "type": "string"
+        },
+        "idempotency_key": {
+          "maxLength": 200,
+          "minLength": 8,
+          "title": "Idempotency Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "business_id",
+        "customer_id",
+        "booking_id",
+        "idempotency_key"
+      ],
+      "title": "cancel_bookingArguments",
+      "type": "object"
+    },
+    "name": "cancel_booking",
+    "output_schema": {
+      "additionalProperties": false,
+      "description": "Final result of an idempotent cancellation request.",
+      "properties": {
+        "booking_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Booking Id",
+          "type": "string"
+        },
+        "status": {
+          "pattern": "^(cancelled|rejected)$",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "booking_id"
+      ],
+      "title": "CancellationResult",
+      "type": "object"
+    }
+  },
+  {
+    "input_schema": {
+      "properties": {
+        "business_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Business Id",
+          "type": "string"
+        },
+        "occurrence_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Occurrence Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "business_id",
+        "occurrence_id"
+      ],
+      "title": "check_availabilityArguments",
+      "type": "object"
+    },
+    "name": "check_availability",
+    "output_schema": {
+      "$defs": {
+        "ClassOccurrence": {
+          "additionalProperties": false,
+          "description": "A scheduled studio class that can be checked or booked by occurrence ID.",
+          "properties": {
+            "business_id": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "title": "Business Id",
+              "type": "string"
+            },
+            "class_name": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Class Name",
+              "type": "string"
+            },
+            "ends_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Ends At"
+            },
+            "location": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Location"
+            },
+            "occurrence_id": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "title": "Occurrence Id",
+              "type": "string"
+            },
+            "starts_at": {
+              "format": "date-time",
+              "title": "Starts At",
+              "type": "string"
+            }
+          },
+          "required": [
+            "occurrence_id",
+            "business_id",
+            "class_name",
+            "starts_at"
+          ],
+          "title": "ClassOccurrence",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Current capacity and booking state for one occurrence.",
+      "properties": {
+        "is_bookable": {
+          "title": "Is Bookable",
+          "type": "boolean"
+        },
+        "occurrence": {
+          "$ref": "#/$defs/ClassOccurrence"
+        },
+        "spots_available": {
+          "minimum": 0,
+          "title": "Spots Available",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "occurrence",
+        "is_bookable",
+        "spots_available"
+      ],
+      "title": "AvailabilityResult",
+      "type": "object"
+    }
+  },
+  {
+    "input_schema": {
+      "properties": {
+        "business_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Business Id",
+          "type": "string"
+        },
+        "customer_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Customer Id",
+          "type": "string"
+        },
+        "occurrence_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Occurrence Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "business_id",
+        "customer_id",
+        "occurrence_id"
+      ],
+      "title": "check_booking_eligibilityArguments",
+      "type": "object"
+    },
+    "name": "check_booking_eligibility",
+    "output_schema": {
+      "additionalProperties": false,
+      "description": "Whether one customer can book one occurrence right now.",
+      "properties": {
+        "credits_available": {
+          "minimum": 0,
+          "title": "Credits Available",
+          "type": "integer"
+        },
+        "credits_required": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Credits Required",
+          "type": "integer"
+        },
+        "is_eligible": {
+          "title": "Is Eligible",
+          "type": "boolean"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        }
+      },
+      "required": [
+        "is_eligible",
+        "credits_available"
+      ],
+      "title": "EligibilityResult",
+      "type": "object"
+    }
+  },
+  {
+    "input_schema": {
+      "properties": {
+        "business_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Business Id",
+          "type": "string"
+        },
+        "customer_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Customer Id",
+          "type": "string"
+        },
+        "idempotency_key": {
+          "maxLength": 200,
+          "minLength": 8,
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "occurrence_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Occurrence Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "business_id",
+        "customer_id",
+        "occurrence_id",
+        "idempotency_key"
+      ],
+      "title": "create_bookingArguments",
+      "type": "object"
+    },
+    "name": "create_booking",
+    "output_schema": {
+      "additionalProperties": false,
+      "description": "Final result of an idempotent booking request.",
+      "properties": {
+        "booking_id": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Booking Id"
+        },
+        "status": {
+          "pattern": "^(confirmed|rejected)$",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "BookingResult",
+      "type": "object"
+    }
+  },
+  {
+    "input_schema": {
+      "properties": {
+        "business_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Business Id",
+          "type": "string"
+        },
+        "customer_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Customer Id",
+          "type": "string"
+        },
+        "idempotency_key": {
+          "maxLength": 200,
+          "minLength": 8,
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "package_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Package Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "business_id",
+        "customer_id",
+        "package_id",
+        "idempotency_key"
+      ],
+      "title": "create_checkoutArguments",
+      "type": "object"
+    },
+    "name": "create_checkout",
+    "output_schema": {
+      "additionalProperties": false,
+      "description": "A backend-issued, time-limited payment link for a credit package.",
+      "properties": {
+        "checkout_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Checkout Id",
+          "type": "string"
+        },
+        "checkout_url": {
+          "format": "uri",
+          "maxLength": 2083,
+          "minLength": 1,
+          "title": "Checkout Url",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "paid",
+            "expired"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "checkout_id",
+        "checkout_url",
+        "expires_at",
+        "status"
+      ],
+      "title": "CheckoutResult",
+      "type": "object"
+    }
+  },
+  {
+    "input_schema": {
+      "properties": {
+        "business_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Business Id",
+          "type": "string"
+        },
+        "checkout_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Checkout Id",
+          "type": "string"
+        },
+        "customer_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Customer Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "business_id",
+        "customer_id",
+        "checkout_id"
+      ],
+      "title": "get_checkout_statusArguments",
+      "type": "object"
+    },
+    "name": "get_checkout_status",
+    "output_schema": {
+      "additionalProperties": false,
+      "description": "Current payment state of one customer-owned checkout.",
+      "properties": {
+        "checkout_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Checkout Id",
+          "type": "string"
+        },
+        "credits": {
+          "minimum": 1,
+          "title": "Credits",
+          "type": "integer"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "package_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Package Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "paid",
+            "expired"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "checkout_id",
+        "package_id",
+        "credits",
+        "expires_at",
+        "status"
+      ],
+      "title": "CheckoutStatusResult",
+      "type": "object"
+    }
+  },
+  {
+    "input_schema": {
+      "properties": {
+        "business_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Business Id",
+          "type": "string"
+        },
+        "customer_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Customer Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "business_id",
+        "customer_id"
+      ],
+      "title": "get_credit_balanceArguments",
+      "type": "object"
+    },
+    "name": "get_credit_balance",
+    "output_schema": {
+      "additionalProperties": false,
+      "description": "One customer's current class-credit balance at one studio.",
+      "properties": {
+        "business_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Business Id",
+          "type": "string"
+        },
+        "credits": {
+          "minimum": 0,
+          "title": "Credits",
+          "type": "integer"
+        },
+        "customer_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Customer Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "business_id",
+        "customer_id",
+        "credits"
+      ],
+      "title": "CreditBalanceResult",
+      "type": "object"
+    }
+  },
+  {
+    "input_schema": {
+      "properties": {
+        "business_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Business Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "business_id"
+      ],
+      "title": "get_pricingArguments",
+      "type": "object"
+    },
+    "name": "get_pricing",
+    "output_schema": {
+      "$defs": {
+        "Money": {
+          "additionalProperties": false,
+          "description": "A non-negative amount in a three-letter currency.",
+          "properties": {
+            "amount": {
+              "anyOf": [
+                {
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "title": "Amount"
+            },
+            "currency": {
+              "maxLength": 3,
+              "minLength": 3,
+              "pattern": "^[A-Z]{3}$",
+              "title": "Currency",
+              "type": "string"
+            }
+          },
+          "required": [
+            "amount",
+            "currency"
+          ],
+          "title": "Money",
+          "type": "object"
+        },
+        "PriceItem": {
+          "additionalProperties": false,
+          "description": "One item on a studio price list.",
+          "properties": {
+            "item_id": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "title": "Item Id",
+              "type": "string"
+            },
+            "name": {
+              "title": "Name",
+              "type": "string"
+            },
+            "price": {
+              "$ref": "#/$defs/Money"
+            }
+          },
+          "required": [
+            "item_id",
+            "name",
+            "price"
+          ],
+          "title": "PriceItem",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "description": "A studio's current price list.",
+      "properties": {
+        "prices": {
+          "items": {
+            "$ref": "#/$defs/PriceItem"
+          },
+          "title": "Prices",
+          "type": "array"
+        }
+      },
+      "required": [
+        "prices"
+      ],
+      "title": "PricingResult",
+      "type": "object"
+    }
+  },
+  {
+    "input_schema": {
+      "properties": {
+        "business_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Business Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "business_id"
+      ],
+      "title": "get_studio_profileArguments",
+      "type": "object"
+    },
+    "name": "get_studio_profile",
+    "output_schema": {
+      "$defs": {
+        "FaqEntry": {
+          "additionalProperties": false,
+          "description": "A trusted studio-specific answer to one public question.",
+          "properties": {
+            "answer": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "title": "Answer",
+              "type": "string"
+            },
+            "entry_id": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "title": "Entry Id",
+              "type": "string"
+            },
+            "question": {
+              "maxLength": 500,
+              "minLength": 1,
+              "title": "Question",
+              "type": "string"
+            }
+          },
+          "required": [
+            "entry_id",
+            "question",
+            "answer"
+          ],
+          "title": "FaqEntry",
+          "type": "object"
+        },
+        "OpeningHour": {
+          "additionalProperties": false,
+          "description": "One studio opening interval, where Monday is weekday zero.",
+          "properties": {
+            "closes_at": {
+              "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
+              "title": "Closes At",
+              "type": "string"
+            },
+            "opens_at": {
+              "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
+              "title": "Opens At",
+              "type": "string"
+            },
+            "weekday": {
+              "maximum": 6,
+              "minimum": 0,
+              "title": "Weekday",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "weekday",
+            "opens_at",
+            "closes_at"
+          ],
+          "title": "OpeningHour",
+          "type": "object"
+        },
+        "StudioLocation": {
+          "additionalProperties": false,
+          "description": "A customer-facing studio location.",
+          "properties": {
+            "address": {
+              "maxLength": 500,
+              "minLength": 1,
+              "title": "Address",
+              "type": "string"
+            },
+            "name": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "address"
+          ],
+          "title": "StudioLocation",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Studio identity, AI policy, hours, locations, and trusted FAQ content.",
+      "properties": {
+        "ai_marker": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ai Marker"
+        },
+        "ai_mode": {
+          "enum": [
+            "always",
+            "off_hours"
+          ],
+          "title": "Ai Mode",
+          "type": "string"
+        },
+        "allowed_actions": {
+          "items": {
+            "enum": [
+              "faq",
+              "booking",
+              "cancellation",
+              "credit_checkout"
+            ],
+            "type": "string"
+          },
+          "title": "Allowed Actions",
+          "type": "array"
+        },
+        "business_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Business Id",
+          "type": "string"
+        },
+        "closed_dates": {
+          "items": {
+            "format": "date",
+            "type": "string"
+          },
+          "title": "Closed Dates",
+          "type": "array"
+        },
+        "display_name": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Display Name",
+          "type": "string"
+        },
+        "faq_entries": {
+          "items": {
+            "$ref": "#/$defs/FaqEntry"
+          },
+          "title": "Faq Entries",
+          "type": "array"
+        },
+        "locations": {
+          "items": {
+            "$ref": "#/$defs/StudioLocation"
+          },
+          "title": "Locations",
+          "type": "array"
+        },
+        "opening_hours": {
+          "items": {
+            "$ref": "#/$defs/OpeningHour"
+          },
+          "title": "Opening Hours",
+          "type": "array"
+        },
+        "opening_lines": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Opening Lines",
+          "type": "object"
+        },
+        "policy_version": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Policy Version",
+          "type": "string"
+        },
+        "public_faq_for_unverified": {
+          "title": "Public Faq For Unverified",
+          "type": "boolean"
+        },
+        "timezone": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Timezone",
+          "type": "string"
+        },
+        "tone": {
+          "enum": [
+            "short_friendly",
+            "formal"
+          ],
+          "title": "Tone",
+          "type": "string"
+        }
+      },
+      "required": [
+        "business_id",
+        "display_name",
+        "policy_version",
+        "timezone",
+        "ai_mode",
+        "opening_hours",
+        "locations",
+        "allowed_actions",
+        "public_faq_for_unverified",
+        "tone",
+        "faq_entries"
+      ],
+      "title": "StudioProfile",
+      "type": "object"
+    }
+  },
+  {
+    "input_schema": {
+      "properties": {
+        "business_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Business Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "business_id"
+      ],
+      "title": "list_credit_packagesArguments",
+      "type": "object"
+    },
+    "name": "list_credit_packages",
+    "output_schema": {
+      "$defs": {
+        "CreditPackage": {
+          "additionalProperties": false,
+          "description": "A purchasable bundle of class credits.",
+          "properties": {
+            "credits": {
+              "minimum": 1,
+              "title": "Credits",
+              "type": "integer"
+            },
+            "name": {
+              "title": "Name",
+              "type": "string"
+            },
+            "package_id": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "title": "Package Id",
+              "type": "string"
+            },
+            "price": {
+              "$ref": "#/$defs/Money"
+            }
+          },
+          "required": [
+            "package_id",
+            "name",
+            "credits",
+            "price"
+          ],
+          "title": "CreditPackage",
+          "type": "object"
+        },
+        "Money": {
+          "additionalProperties": false,
+          "description": "A non-negative amount in a three-letter currency.",
+          "properties": {
+            "amount": {
+              "anyOf": [
+                {
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "title": "Amount"
+            },
+            "currency": {
+              "maxLength": 3,
+              "minLength": 3,
+              "pattern": "^[A-Z]{3}$",
+              "title": "Currency",
+              "type": "string"
+            }
+          },
+          "required": [
+            "amount",
+            "currency"
+          ],
+          "title": "Money",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Credit packages sold by one studio.",
+      "properties": {
+        "packages": {
+          "items": {
+            "$ref": "#/$defs/CreditPackage"
+          },
+          "title": "Packages",
+          "type": "array"
+        }
+      },
+      "required": [
+        "packages"
+      ],
+      "title": "CreditPackagesResult",
+      "type": "object"
+    }
+  },
+  {
+    "input_schema": {
+      "properties": {
+        "business_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Business Id",
+          "type": "string"
+        },
+        "customer_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Customer Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "business_id",
+        "customer_id"
+      ],
+      "title": "list_customer_bookingsArguments",
+      "type": "object"
+    },
+    "name": "list_customer_bookings",
+    "output_schema": {
+      "$defs": {
+        "CustomerBooking": {
+          "additionalProperties": false,
+          "description": "One active booking belonging to a verified customer.",
+          "properties": {
+            "booking_id": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "title": "Booking Id",
+              "type": "string"
+            },
+            "business_id": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "title": "Business Id",
+              "type": "string"
+            },
+            "cancellation_terms": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Cancellation Terms"
+            },
+            "class_name": {
+              "title": "Class Name",
+              "type": "string"
+            },
+            "customer_id": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "title": "Customer Id",
+              "type": "string"
+            },
+            "is_cancellable": {
+              "title": "Is Cancellable",
+              "type": "boolean"
+            },
+            "location": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Location"
+            },
+            "occurrence_id": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "title": "Occurrence Id",
+              "type": "string"
+            },
+            "starts_at": {
+              "format": "date-time",
+              "title": "Starts At",
+              "type": "string"
+            }
+          },
+          "required": [
+            "booking_id",
+            "business_id",
+            "customer_id",
+            "occurrence_id",
+            "class_name",
+            "starts_at",
+            "is_cancellable"
+          ],
+          "title": "CustomerBooking",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Active bookings scoped to one studio and customer.",
+      "properties": {
+        "bookings": {
+          "items": {
+            "$ref": "#/$defs/CustomerBooking"
+          },
+          "title": "Bookings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "bookings"
+      ],
+      "title": "CustomerBookingsResult",
+      "type": "object"
+    }
+  },
+  {
+    "input_schema": {
+      "properties": {
+        "business_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Business Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "business_id"
+      ],
+      "title": "list_membershipsArguments",
+      "type": "object"
+    },
+    "name": "list_memberships",
+    "output_schema": {
+      "$defs": {
+        "MembershipOption": {
+          "additionalProperties": false,
+          "description": "A membership offered by one studio.",
+          "properties": {
+            "description": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Description"
+            },
+            "membership_id": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "title": "Membership Id",
+              "type": "string"
+            },
+            "name": {
+              "title": "Name",
+              "type": "string"
+            },
+            "price": {
+              "$ref": "#/$defs/Money"
+            }
+          },
+          "required": [
+            "membership_id",
+            "name",
+            "price"
+          ],
+          "title": "MembershipOption",
+          "type": "object"
+        },
+        "Money": {
+          "additionalProperties": false,
+          "description": "A non-negative amount in a three-letter currency.",
+          "properties": {
+            "amount": {
+              "anyOf": [
+                {
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "title": "Amount"
+            },
+            "currency": {
+              "maxLength": 3,
+              "minLength": 3,
+              "pattern": "^[A-Z]{3}$",
+              "title": "Currency",
+              "type": "string"
+            }
+          },
+          "required": [
+            "amount",
+            "currency"
+          ],
+          "title": "Money",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Memberships sold by one studio.",
+      "properties": {
+        "memberships": {
+          "items": {
+            "$ref": "#/$defs/MembershipOption"
+          },
+          "title": "Memberships",
+          "type": "array"
+        }
+      },
+      "required": [
+        "memberships"
+      ],
+      "title": "MembershipsResult",
+      "type": "object"
+    }
+  },
+  {
+    "input_schema": {
+      "properties": {
+        "business_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Business Id",
+          "type": "string"
+        },
+        "class_name": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Class Name"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Location"
+        },
+        "requested_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Requested Date"
+        },
+        "starts_after": {
+          "format": "date-time",
+          "title": "Starts After",
+          "type": "string"
+        }
+      },
+      "required": [
+        "business_id",
+        "starts_after"
+      ],
+      "title": "list_scheduleArguments",
+      "type": "object"
+    },
+    "name": "list_schedule",
+    "output_schema": {
+      "$defs": {
+        "ClassOccurrence": {
+          "additionalProperties": false,
+          "description": "A scheduled studio class that can be checked or booked by occurrence ID.",
+          "properties": {
+            "business_id": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "title": "Business Id",
+              "type": "string"
+            },
+            "class_name": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Class Name",
+              "type": "string"
+            },
+            "ends_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Ends At"
+            },
+            "location": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Location"
+            },
+            "occurrence_id": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "title": "Occurrence Id",
+              "type": "string"
+            },
+            "starts_at": {
+              "format": "date-time",
+              "title": "Starts At",
+              "type": "string"
+            }
+          },
+          "required": [
+            "occurrence_id",
+            "business_id",
+            "class_name",
+            "starts_at"
+          ],
+          "title": "ClassOccurrence",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Upcoming class occurrences matching a schedule query.",
+      "properties": {
+        "occurrences": {
+          "items": {
+            "$ref": "#/$defs/ClassOccurrence"
+          },
+          "title": "Occurrences",
+          "type": "array"
+        }
+      },
+      "required": [
+        "occurrences"
+      ],
+      "title": "ScheduleResult",
+      "type": "object"
+    }
+  }
+]

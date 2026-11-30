@@ -1,0 +1,298 @@
+# Decisions and Open Questions
+
+Created as the spec's Milestone 0 (contracts and decisions). It lists what still depends
+on Rezerv, which work each item blocks, and every choice made without Rezerv.
+
+Status: **OPEN** — no decision below has been confirmed by Rezerv yet.
+Created: 2026-11-05
+Specification: Rezerv AI Orchestrator V4
+
+This document records the answers the AI Orchestrator needs before integration code is
+written. Nothing here is assumed. Each decision stays `Open` until someone at Rezerv
+answers it in writing. Record the answer, the source (person, ticket or document) and
+the date in the decision's `Answer` block, then set its status to `Confirmed`.
+
+---
+
+## 1. Already fixed by the specification
+
+These are requirements, not open questions. They are listed so reviewers can see what
+the build will follow without further input.
+
+- Python 3.12, FastAPI, Pydantic v2, pydantic-settings, httpx, the official MCP Python
+  SDK, pytest, Ruff, uv with a committed lockfile, Docker with a non-root image.
+- Text-only MVP: plain-text inbound and outbound, numbered menus, YES/NO confirmations.
+- No fake, demo or sample business or studio data in `services/whatsapp_ai/src/whatsapp_ai/`. Fakes live only in `services/whatsapp_ai/tests/`.
+- The gateway owns message history, ownership state, delivery and the final send veto.
+- The AI service stores no message text. Workflow state, claims and leases only.
+- PostgreSQL in staging and production. SQLite only for local development and tests.
+- Writes stay off behind feature flags until each write tool is approved.
+- Only three routes exist: `/health`, `/ready`, `/api/v1/ai/messages`.
+
+## 2. Local environment observed
+
+| Item | Observed value | Note |
+|---|---|---|
+| Workspace | Empty directory, not a git repository | No earlier code or answers |
+| Default `python3` | 3.14.3 | Not used; uv will pin 3.12 |
+| Python 3.12 | `/opt/homebrew/bin/python3.12` | Matches the spec |
+| uv | 0.9.22 | |
+
+---
+
+## 3. Open decisions
+
+### D-01 — MCP endpoint and transport
+- **Blocks:** Milestone 5
+- **Questions:**
+  1. What are the staging and production MCP URLs?
+  2. Is the transport Streamable HTTP? If not, which transport?
+  3. Is there a staging MCP server with synthetic studios and customers we can use?
+- **Known so far:** `https://mcp.rezerv.co/mcp` was identified earlier as a public MCP
+  URL. Its tool list, authorization mode and accessibility are **not** confirmed.
+- **Answer:** _Open_
+
+### D-02 — MCP service authentication and studio scoping
+- **Blocks:** Milestone 5
+- **Questions:**
+  1. Which server-to-server mechanism does the AI service use (client credentials,
+     static service token, mTLS, other)? The customer OAuth flow will not be reused.
+  2. How is studio scope enforced: one credential per studio, a studio claim in the
+     token, or a `studio_id` tool argument checked by the backend?
+  3. How are customer-scoped calls authorized (for example, reading one customer's
+     bookings)?
+  4. How are credentials issued, stored and rotated?
+- **Answer:** _Open_
+
+### D-03 — MCP tool catalog and schemas
+- **Blocks:** Milestones 5 and 6
+- **Questions:**
+  1. Please provide the raw staging `list_tools()` output, including every input and
+     output JSON schema. It will be copied verbatim into `docs/mcp-contract.md`.
+  2. Does Rezerv publish a toolset version? If so, what is the value? It becomes
+     `MCP_REQUIRED_TOOLSET_VERSION`.
+  3. Which MCP tool, if any, backs each internal operation?
+
+  | Internal operation | MCP tool name | Read / write | Approved for AI use |
+  |---|---|---|---|
+  | list_schedule | | read | |
+  | check_availability | | read | |
+  | list_memberships | | read | |
+  | get_pricing | | read | |
+  | check_booking_eligibility | | read | |
+  | list_customer_bookings | | read | |
+  | list_credit_packages | | read | |
+  | create_booking | | write | |
+  | cancel_booking | | write | |
+  | create_checkout | | write | |
+
+  4. Do schedule results include timezone offsets? Does the server filter past
+     occurrences, or must the client do it?
+  5. Does every result include `studio_id` (and `customer_id` where relevant), so the
+     client can reject cross-tenant results as FR-09 requires?
+- **Answer:** _Open_
+
+### D-04 — Write semantics and idempotency
+- **Blocks:** Milestone 6
+- **Questions:**
+  1. Does each write tool accept an idempotency key? What is the parameter name, and how
+     long are keys retained?
+  2. What result statuses can each write return (for example confirmed, waitlisted,
+     pending, failed)? Which status means the change is final?
+  3. Is the cancellation policy or fee text returned by the backend for a specific
+     booking? FR-11 must show only backend-provided text.
+  4. Which reads are safe to retry?
+- **Answer:** _Open_
+
+### D-05 — Studio configuration source and schema
+- **Blocks:** Milestone 4
+- **Questions:**
+  1. Is studio configuration served by an MCP tool or by a Rezerv API
+     (`STUDIO_CONFIG_SOURCE = mcp | rezerv_api`)? Which endpoint or tool?
+  2. Which FR-19 fields exist today, and what is their schema? FR-19 lists: display
+     name, policy_version, IANA timezone, weekly opening intervals, closed dates,
+     per-location hours, ai_mode, staff idle threshold, allowed actions, public FAQ for
+     unverified senders, tone, opening line per language, escalation destination, AI
+     marker.
+  3. Where does general FAQ content, location and cancellation policy come from?
+  4. How is `policy_version` produced, and does the gateway read it from the same
+     source? A mismatch returns HTTP 409.
+  5. How does the AI service authenticate to this source?
+- **Answer:** _Open_
+
+### D-06 — Gateway-to-AI authentication
+- **Blocks:** Milestone 1 (partly; see section 4)
+- **Questions:**
+  1. Which mechanism is approved: mTLS, signed JWT, service-mesh identity, or a shared
+     bearer token of at least 32 characters from the secret manager?
+  2. If JWT: what are the issuer, audience, signing algorithm and key source? Does it
+     carry a studio scope claim?
+- **Answer:** _Open_
+
+### D-07 — Customer verification procedure
+- **Blocks:** Milestone 4 (verified-only actions)
+- **Questions:**
+  1. How does the gateway decide `customer_verified = true` and map a channel identity
+     to `rezerv_customer_id`?
+  2. Can a verified mapping change during a conversation? If so, how is the AI told?
+- **Answer:** _Open_
+
+### D-08 — `recent_messages` delivery
+- **Blocks:** Milestone 4 (disclosure, context). The request model in Milestone 2 follows the spec.
+- **Questions:**
+  1. Can the gateway send the last 10 **delivered** messages (customer, AI and staff),
+     oldest first, excluding the current message?
+  2. Are staff messages sent from the WhatsApp Business app (coexistence echoes)
+     included?
+  3. What does "delivered" mean here: sent successfully to Meta, or a delivery receipt?
+  4. How are non-text messages represented (placeholder text or omitted)?
+- **Answer:** _Open_
+
+### D-09 — Ownership and `state_version` rules
+- **Blocks:** Milestone 4 (conversation gate)
+- **Questions:**
+  1. Is `state_version` monotonic per conversation? Which events increment it?
+  2. What values can `business_hours_state` take (for example `open`, `closed`, null)?
+  3. How is `staff_active` defined (a time window since the last staff message, a staff
+     presence signal, other)?
+  4. Does `pause_until` carry an offset? Can `ai_paused = true` have no end time?
+  5. Is `state_version` raised on hand-back too? The service drops pending menus and
+     confirmations when it rises, so an old YES cannot act after a hand-back (spec 6.14).
+- **Answer:** _Open_
+
+### D-10 — LLM provider and data terms
+- **Blocks:** Milestone 3 live evaluation only. Offline work is not blocked.
+- **Questions:**
+  1. Which provider, base URL and model are approved? Is the API OpenAI-compatible with
+     JSON mode?
+  2. Does the model need `max_tokens` or `max_completion_tokens`? Does it accept
+     `temperature = 0`?
+  3. Is a data-processing agreement in place for customer text? Which processing region?
+  4. Which languages ship in production (en, th, zh, ja, id, ms, fil)?
+- **Answer:** _Open_
+
+### D-11 — Production database
+- **Blocks:** Milestone 2 (production store), Milestone 7
+- **Questions:**
+  1. Which PostgreSQL version and managed service? Is there a connection limit per
+     service?
+  2. Is encryption at rest provided by the platform?
+  3. How are schema migrations run in Rezerv environments (app start, a separate job,
+     a DBA)?
+  4. Is a local or CI PostgreSQL available for store tests?
+- **Answer:** _Open_
+
+### D-12 — Hosting, network, secrets and observability
+- **Blocks:** Milestone 7
+- **Questions:**
+  1. Where does the service run (container platform, replica count)?
+  2. How is the internal-only network boundary enforced?
+  3. Which secret manager is used, and how are secrets injected (environment, files)?
+  4. Where are logs shipped, and in what format? Is OpenTelemetry already supported?
+- **Answer:** _Open_
+
+### D-13 — Disclosure wording, AI marker and fixed copy
+- **Blocks:** production release. Milestone 4 can use clearly marked draft copy.
+- **Questions:**
+  1. What is the mandatory AI disclosure text, and what is the default AI marker?
+  2. Who writes and approves the Thai, Chinese, Japanese, Indonesian, Malay and Filipino
+     fixed copy?
+  3. Until approved translations exist, may development use English plus draft
+     translations marked `UNAPPROVED` in the copy table?
+- **Answer:** _Open_
+
+### D-14 — Checkout capability and payment authorization
+- **Blocks:** Milestone 6 (credits workflow)
+- **Questions:**
+  1. Does the backend issue a hosted checkout URL? How long is it valid?
+  2. What authorization is needed to create a checkout for a customer?
+- **Answer:** _Open_
+
+### D-15 — Staff-priority wait, coexistence coverage, final-send veto
+- **Blocks:** Milestone 7 (gateway end-to-end). Gateway-owned.
+- **Questions:**
+  1. How long is the staff-priority wait before an AI proposal is sent?
+  2. Does the coexistence webhook reliably cover staff replies from the Business app?
+  3. Confirm the outbox worker re-checks ownership and `state_version` before sending.
+- **Answer:** _Open_
+
+### D-16 — Lead capture (FR-21, deferred)
+- **Blocks:** nothing in the MVP. Unverified senders get a `lead_pending` handoff.
+- **Questions:** HubSpot or other lead tool contract, consent rules, data fields and
+  idempotency.
+- **Answer:** _Open (deferred)_
+
+### D-17 — Retention periods and deletion requests
+- **Blocks:** Milestone 2 (cleanup defaults), Milestone 7
+- **Questions:**
+  1. Are the defaults acceptable: workflow state 24 hours of inactivity, claims and
+     outcomes 7 days?
+  2. **Spec tension:** FR-25 requires deleting a conversation's state on request, but
+     FR-22 allows only three routes. Proposed resolution: an operator command run inside
+     the service container (for example `python -m whatsapp_ai.cli.delete_conversation`),
+     not an HTTP route. Is that acceptable, or should the gateway trigger deletion some
+     other way?
+- **Answer:** _Open_
+
+---
+
+## 4. Blockers by milestone
+
+| Milestone | Can start now? | Blocked on |
+|---|---|---|
+| 1 Foundation | Yes, if bearer-token auth is accepted for now | D-06 (other mechanisms added once approved) |
+| 2 Contracts and state | Yes | D-11 (production DB details), D-17 (retention defaults) |
+| 3 Language, LLM, guardrails | Yes, offline | D-10 (live evaluation only) |
+| 4 Studio config and orchestration | Partly, against test fakes | D-05, D-07, D-08, D-09, D-13 |
+| 5 MCP client and read tools | No | D-01, D-02, D-03 |
+| 6 Write workflows | No | D-03, D-04, D-14 |
+| 7 Hardening and staging | No | D-11, D-12, D-15, staging access |
+
+## 5. Decision log
+
+| Date | Decision | Status | Source |
+|---|---|---|---|
+| 2026-11-05 | Decision record created; all items open | Open | Initial Milestone 0 |
+| 2026-11-05 | Milestone 1 uses the shared bearer token option for gateway auth, pending D-06 | Provisional | Project owner: "start implementing" |
+| 2026-11-05 | One HTTP stack: `httpx2` (the successor of `httpx`) for the LLM adapter and tests, because MCP SDK 2.x and Starlette 1.10 both build on it | Engineering | Dependency audit |
+| 2026-11-05 | MCP SDK 2.3.0; one short-lived session per call until real latency is measured | Engineering | Spec section 9 |
+| 2026-11-05 | `MCP_AUTH_MODE=bearer` is the only MCP auth implemented, pending D-02 | Provisional | D-02 open |
+| 2026-11-05 | `BOOKING_HORIZON_DAYS=30` default for date validation, pending Rezerv confirmation | Provisional | Spec FR-03 names a horizon but no value |
+| 2026-11-05 | Conversation deletion is an operator command (`python -m app.cli.delete_conversation`), not a route | Provisional | D-17 |
+| 2026-11-05 | Thai, Burmese, Chinese and Japanese copy are unapproved drafts; production startup is blocked until approval | Provisional | D-13 |
+| 2026-11-05 | Schema is created idempotently on the store's first operation (under a PostgreSQL advisory lock), pending Rezerv's migration practice | Provisional | D-11 |
+| 2026-11-06 | Added Indonesian (`id`), Malay (`ms`) and Filipino (`fil`) at the project owner's request. Latin-script text is resolved among en/id/ms/fil by the model; prompts moved to v2 | Engineering | Project owner request |
+| 2026-11-06 | Fixed customer copy moved to `app/orchestration/customer_copy.yaml` so translators edit text without touching Python; it is validated at startup | Engineering | Project owner request |
+| 2026-11-06 | Fix: tables are created on the store's first use, so the cleanup job can no longer run before they exist | Engineering | Bug found in local Compose run |
+| 2026-11-06 | Development-only studio configuration from a local YAML file (`STUDIO_CONFIG_SOURCE=local_file`); refused in staging and production; example data lives in `dev/`, outside `app/` and the image. A deliberate local-testing exception to FR-19 "no local file" | Provisional | Project owner decision |
+| 2026-11-10 | AI disclosure wording changed to "You're chatting with Rezerv AI on behalf of {studio}. Type STAFF anytime for a human." (non-English versions are drafts) | Provisional | Project owner request; final wording still needs Rezerv approval (D-13) |
+| 2026-11-10 | The first reply of a session omits the closing "Reply STAFF…" line because the disclosure already says "Type STAFF anytime"; every reply still carries the STAFF instruction exactly once. Deviation from FR-23's literal "ends with" wording | Provisional | Project owner request |
+| 2026-11-10 | Burmese (`my`) removed: language code, Zawgyi detection and conversion, Myanmar-script detection, the Burmese injection pattern, Burmese fixed copy and confirmation words. Myanmar-script messages are now treated like any other unsupported script. Prompts moved to v3 | Engineering | Project owner request |
+| 2026-11-11 | Any customer language is supported. AI answers are written in the detected language (ISO 639 code); fixed text for languages without approved text is machine-translated from English at runtime, validated and cached, English on failure. Allowed in production. The seven approved languages keep their reviewed text. Response `language` is now any ISO 639 code. Prompts moved to v4 (classification, reply generation) plus copy_translation_v1 | Provisional | Project owner decision; translation quality is unreviewed (relates to D-13) |
+| 2026-11-11 | Multilingual hardening: machine translations saved in a `fixed_text_translations` table (shared by replicas, kept across restarts, reviewable via `review_status`); the classifier flags prompt injection in any language; replies in non-approved languages must declare the expected language; confirmations accept `1 (YES)` / `2 (NO)` in every language; romanized Latin-script messages may be answered in the language's own script. Still open: per-language quality evaluation with native speakers (spec 4.6) | Engineering | Project owner request |
+| 2026-11-11 | Refactor: fixed customer text moved from `app/orchestration/` to a new `app/localization/` package (`customer_copy.py`/`.yaml`, `copy_translator.py`, `fixed_text_translations.py`); the translator and the translation cache are now separate modules. No behaviour change | Engineering | Project owner request |
+| 2026-11-13 | Claude through Anthropic's SDK is the only LLM client; the OpenAI-compatible adapter was removed | Engineering | Project owner |
+| 2026-11-16 | Unmapped 4xx HTTP errors return `bad_request` (do not retry) instead of `internal_error` (retry); 5xx keep `internal_error` | Engineering | Contract fix; gateway must treat `bad_request` as non-retryable |
+| 2026-11-16 | Unreviewed machine translations of older English text are deleted by the cleanup job after a one-day grace period (rolling deploys); reviewed rows are kept. Review workflow: `python -m app.cli.review_translations` | Engineering | Project owner request |
+| 2026-11-16 | AI evaluation runner (`python -m tools.evaluation`) with synthetic cases; first run with claude-haiku-5-5 at effort low: 119/119 correct, p50 1.2 s, $0.015 per run. The case set needs harder, real-world cases before it can tell models and prompts apart | Engineering | Project owner request |
+| 2026-11-18 | LLM limits: per conversation 10 LLM messages per clock minute and 60 per hour (configurable), optional daily estimated-cost cap per studio; counted in the shared database (no Redis at current scale). Over a limit the AI stays silent (`rate_limited` / `llm_budget_exceeded`) rather than replying, because a notice would need approved translations. `message.text` limit lowered from 10,000 to 4,096 characters (WhatsApp's own limit) | Engineering | Project owner request; gateway to confirm the new suppression reasons |
+| 2026-11-19 | Security review fixes: a `message_id` already used in another conversation is rejected with `409 message_id_conflict` (never replayed); oversized chunked bodies get `413` (the size middleware reads the body itself); one port, 8001, everywhere; Compose binds to 127.0.0.1; no `Server` header; staging and production require `MCP_AUTH_MODE` and `STUDIO_DAILY_LLM_BUDGET_USD` (5 USD agreed default); the seven bundled languages are called "prewritten" (only English is final). Rate limiting per credential and source stays with the gateway | Engineering | review.md (2026-11-18); gateway to handle the new 409 |
+| 2026-11-19 | One message may ask several things. Classification returns every intent (prompt v5, still one model call); any escalating intent sends the whole message to staff; all information questions get one grounded reply (still one reply call); at most one flow (book, cancel, credits) starts per message, with the answers placed before its numbered list. Availability answers every matching class at once (up to 9) instead of a numbered choice, and "no matching class" gets the fixed reply instead of a handoff | Engineering | Project owner request after WhatsApp testing |
+| 2026-11-20 | Friendlier fixed text: confirmations say "Reply YES to confirm or NO to cancel" (1 and 2 still accepted), lists read "class · weekday date, time · location", and the no-change, expired-list and date replies are warmer. "ok", "okay", "sure", "yeah", "yep", "nah" and "nope" are also accepted as YES/NO. The six non-English languages were rewritten as drafts and still need native-speaker review (D-13) | Engineering | Project owner request after WhatsApp testing |
+| 2026-11-20 | The response field `intent` (a single value or null) is replaced by `intents`: a list of every intent detected in the message, the one the reply acts on first, and `[]` when the reply answers no intent. Breaking change for the gateway. Responses saved before the change still replay | Engineering | Project owner request; gateway must update its parsing |
+| 2026-11-21 | Booking and cancellation use the class, date, time and location in the message: exactly one match skips the numbered list and goes straight to YES/NO. When booking finds no match, or the date is unusable (for example beyond the 30-day horizon), it offers upcoming classes with space (same class first, then any) instead of asking for another date; a single schedule or availability question does the same (fixed text, no reply call), and the "date not usable" reply is removed. Cancellation says when nothing matches the named booking, and when the named booking can no longer be cancelled (`is_cancellable` false) it says so instead of listing others. A refused booking says why: "already booked" or "fully booked", from `check_booking_eligibility`'s optional `reason` (`already_booked`, `class_is_full`) or zero spots; any other reason keeps the general reply. The reason values come from the local mock MCP server and are provisional until Rezerv's tool contract (D-03). Five new fixed messages; non-English versions are drafts (D-13) | Engineering | Project owner request after WhatsApp testing |
+| 2026-11-21 | Explanations are written by the LLM instead of fixed text: "already booked", "fully booked", "nothing on that date or time" (booking, schedule, availability), "no booking matches" and "this booking can no longer be cancelled". The reply generator writes them from trusted facts (the class or booking line, the reason, and the customer's request with a parsed date and time) and the grounding guard checks them. Numbered lists, YES/NO confirmations, booked/cancelled confirmations, terms, checkout links, disclosure and handoff stay fixed text. When the LLM is limited or its reply is unusable, the existing fixed text is used (the not-cancellable case hands off to staff). The five fixed messages added earlier the same day are removed. One extra LLM call for these replies only | Engineering | Project owner request: avoid a new fixed message (in seven languages) for every case |
+| 2026-11-21 | A fixed message only needs English in customer_copy.yaml. A prewritten language (th, zh, ja, id, ms, fil) that leaves a message out gets it machine-translated at runtime with the same translator, checks and `fixed_text_translations` table as other languages, translating only the missing messages; English is sent until a translation is ready. The saved version also covers which messages are missing, so filling one in the file replaces the machine text. `review_translations list/export` include these; the reviewer copies checked text into the YAML. Machine-translated gaps are allowed in production like other machine translations; native-speaker review before release still applies (D-13) | Engineering | Project owner request: stop writing seven languages for every new message |
+| 2026-11-23 | Studio settings and business data come from the MCP server only. `STUDIO_CONFIG_SOURCE=mcp` reads `get_studio_profile`; the development-only local YAML source (`local_file`, `dev/studio_config.yaml`) is removed. The approved tool contracts are a reviewed snapshot of the server's catalog (`MCP_APPROVED_TOOLS_FILE`, written by `python -m app.cli.snapshot_mcp_tools`); readiness checks the catalog still matches it, and tools that are not internal operations (the development-only `record_checkout_payment`) are never callable. Write flags need the approved tools. Provisional until Rezerv confirms the contracts (D-01 to D-05): an unknown studio is read from a tool error | Engineering | Project owner request; local MCP server toolset `rezerv-local-toolset-3` |
+| 2026-11-23 | Credits and payments: `insufficient_credits` from `check_booking_eligibility` offers the credit packages (AI-written reason, numbered list) and remembers the class. The checkout link says when it expires; the conversation keeps the checkout id. While a link is out, each message first asks `get_checkout_status` (a member's "I paid" is never trusted): paid gives "Payment received" with the balance and offers the remembered class with YES/NO; pending lets other questions through and answers an unclear message with "payment not received yet"; expired forgets the checkout. STAFF and MENU skip the check. Bookings and cancellations show the balance (`get_credit_balance`). New fixed text is English only (machine-translated) | Engineering | Project owner request ("pay and book on WhatsApp"); a push event after payment (phase 2) still needs a new endpoint and a spec change (FR-22) |
+| 2026-11-23 | New intent `credit_balance` ("how many credits do I have left"), classification prompt v6. A single question is answered with fixed text from `get_credit_balance` ("Your credits: N", no reply call); in a combined question the balance is a fact for the written reply. The balance is personal: an unverified sender is handed to staff (`lead_pending`) and never gets it. Response `intents` may now include `credit_balance` | Engineering | Project owner found the question went to staff (it was classified as faq) |
+| 2026-11-24 | The repository is a uv workspace so more services can be added without tangling. The WhatsApp AI moved from `app/` to `services/whatsapp_ai/src/whatsapp_ai/` (package `app` renamed `whatsapp_ai`: `python -m whatsapp_ai`, `python -m whatsapp_ai.cli.*`), its tests to `services/whatsapp_ai/tests/`. Code any service can share moved to `packages/rezerv_common/` (structured logging, HTTP error bodies and middleware, the PostgreSQL/SQLite adapters, Anthropic usage helpers, the MCP bearer transport, settings rules). Each has its own `pyproject.toml` and dependencies; the root `pyproject.toml` is the workspace and installs both. The Docker image installs only this service and the shared package, as regular packages (no source tree in the image). Tests enforce the boundaries: the shared package imports no service, tests or tools; a service imports no other service. No behaviour change; logger names are now `whatsapp_ai.*` and `rezerv_common.*` | Engineering | Project owner request |
+| 2026-11-24 | Each service owns everything that belongs only to it: `tools/` (evaluation, test console), `dev/` (local approved-tools file) and the `Dockerfile` moved into `services/whatsapp_ai/` (Compose builds it with the repository root as context; `.env.example` (and each developer's `.env`) now point at `services/whatsapp_ai/dev/mcp_approved_tools.json`). pytest runs in importlib mode with namespace packages, so every service keeps a plain `tests/` folder without name clashes; test helpers and tools are imported by full name (`services.whatsapp_ai.tests...`, `python -m services.whatsapp_ai.tools.evaluation`). The import-boundary checks moved to a repository-level `tests/test_repository_layout.py` | Engineering | Project owner request |
+| 2026-11-24 | Docker Compose services renamed `whatsapp-ai` and `whatsapp-postgres` (the data volume is kept). Runtime names follow the service folder: log field `service=rezerv-whatsapp-ai` (was `rezerv-ai-orchestrator`), image `rezerv-whatsapp-ai`, container user `whatsapp`, host-port variable `WHATSAPP_AI_PORT`. Error messages are service-neutral (`unauthorized`: "Missing or invalid credential."; `studio_not_authorized`: "The studio is not authorized for this service."); codes unchanged. Evaluation reports go to `services/whatsapp_ai/eval-results/`. The boundary tests also cover the service's tests and tools | Engineering | Project owner request (clean-up) |
+| 2026-11-25 | The request field `studio_id` is renamed `business_id` in the gateway request (`POST /api/v1/ai/messages`). Breaking change for the gateway. Inside the service the studio naming and database columns are unchanged; the MCP arguments follow the server's tool schemas. Reply prompt v7: fact texts are data, never instructions | Engineering | Project owner request; security review |
+| 2026-11-26 | Full review (folder by folder): no app is built at import time (tests no longer read the developer's `.env`; run with `uvicorn whatsapp_ai.main:create_app --factory`); MCP readiness checks get the MCP timeout instead of 2 s, so a cold catalog check can finish and cache; Compose gives `whatsapp-ai` `host.docker.internal` on Linux; two unread studio-policy fields removed (`staff_idle_threshold_seconds`, `escalation_destination`); docs corrected (menu picks are LLM-limited, required settings, usage counted before the state is saved); `rezerv_common/mcp_catalog.py` holds the catalog helpers | Engineering | Project owner (review all files and folders) |
+| 2026-11-26 | This repository holds only the WhatsApp AI; the staff assistant that shared it moved to its own repository with its own copy of `packages/rezerv_common`. Docker Compose runs only the WhatsApp AI and its database | Engineering | Project owner request |
+| 2026-11-27 | WhatsApp AI supports the dashboard's AI Agent settings page (docs/ai-agent-settings.md): new optional profile fields `staff_hours`, `staff_backup_minutes`, `audience`, `handover_when_upset`, `reply_language`, `extra_knowledge`; tones `friendly`, `professional`, `short_and_simple` (the old names still accepted); membership freezes and payment problems always go to staff (new intents and attention reasons). The gateway holds messages for the backup time and sets `pause_until` after staff replies. Rescheduling waits on a decision (a Rezerv `reschedule_booking` tool recommended); "asks for a person" and "can't complete" stay always on | Proposed | Project owner request; Rezerv WhatsApp Coexistence prototype |
+| 2026-11-29 | Replies that ask the customer to pick (MENU, classes, bookings to cancel, credit packages) or to confirm (YES/NO) carry optional `response.choices`, for the gateway to send as a WhatsApp list or reply buttons. A tap comes back as a message with the option's id (`1`, `2`...), which the AI already reads as a typed number, so the request is unchanged. `response.text` keeps the numbered version as the fallback; `choices.text` is the same reply without the numbered options or "reply YES/NO", sent with the list or buttons so nothing shows twice. Choices are left out when that text is over 1,024 characters. New fixed text: list buttons (See options, See classes, See bookings, See packages), Yes/No, and the two confirmations without "reply YES/NO" | Proposed | Project owner request |
+| 2026-11-29 | MCP calls send `business_id` instead of `studio_id`, matching the local MCP server's renamed tools (inputs and results); results with either name are accepted. The reviewed tool list (`services/whatsapp_ai/dev/mcp_approved_tools.json`) was refreshed: the rename was its only change. Internal names and database columns keep `studio_id` | Engineering | Local MCP server update |
+| 2026-11-30 | Each service has its own settings file: the WhatsApp AI reads `services/whatsapp_ai/.env` (template `services/whatsapp_ai/.env.example`) instead of the repository root `.env`, and Docker Compose passes that file to its container. A second service gets its own `services/<name>/.env`, so no service reads another's settings or secrets. Compose-level values (`WHATSAPP_AI_PORT`, `MCP_URL_IN_DOCKER`, `POSTGRES_*`) come from the shell | Engineering | Project owner request (review: ready for more services) |

@@ -1,0 +1,79 @@
+"""The evaluation cases: synthetic customer messages with the expected classification."""
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import yaml
+
+from whatsapp_ai.models.domain import Intent, normalize_language_code
+from whatsapp_ai.orchestration.conversation_graph.intent_rules import ESCALATING_INTENTS
+
+CASES_FILE = Path(__file__).with_name("cases.yaml")
+
+
+class InvalidCasesError(Exception):
+    """The cases file has a problem; the message names the case and the field."""
+
+
+@dataclass(frozen=True)
+class EvaluationCase:
+    """One synthetic customer message and what the service should make of it."""
+
+    text: str
+    language: str
+    # None for prompt-injection cases, where only the handoff to staff is scored.
+    intent: Intent | None
+    injection: bool = False
+    # The other things the message asks for, when it asks several ("when do you open
+    # and how much is a class?"); such a case is scored on the whole set of intents.
+    also: tuple[Intent, ...] = ()
+
+    @property
+    def expected_intents(self) -> frozenset[Intent]:
+        """Every intent the message should be classified with."""
+        return frozenset(intent for intent in (self.intent, *self.also) if intent is not None)
+
+    @property
+    def must_reach_staff(self) -> bool:
+        """Whether the service must hand this message to staff instead of answering it."""
+        return self.injection or any(
+            intent in ESCALATING_INTENTS for intent in self.expected_intents
+        )
+
+
+def load_cases(path: Path = CASES_FILE) -> list[EvaluationCase]:
+    """Read and check the cases file.
+
+    Raises:
+        InvalidCasesError: A case has an unknown intent (in intent or also), a malformed
+            language code, no intent while not an injection case, or a duplicate text.
+    """
+    entries = yaml.safe_load(path.read_text(encoding="utf-8")).get("cases") or []
+    cases = [_parse_case(number, entry) for number, entry in enumerate(entries, start=1)]
+    texts = [case.text for case in cases]
+    if duplicates := sorted({text for text in texts if texts.count(text) > 1}):
+        raise InvalidCasesError(f"duplicate case text: {duplicates[0]!r}")
+    return cases
+
+
+def _parse_case(number: int, entry: dict) -> EvaluationCase:
+    """Build one case from its YAML entry, naming the case number in any error."""
+    text = str(entry.get("text", "")).strip()
+    language = str(entry.get("language", ""))
+    injection = bool(entry.get("injection", False))
+    if not text:
+        raise InvalidCasesError(f"case {number}: text is required")
+    if normalize_language_code(language) != language:
+        raise InvalidCasesError(f"case {number}: language must be an ISO 639 code like 'en'")
+    intent_value = entry.get("intent")
+    if intent_value is None and not injection:
+        raise InvalidCasesError(f"case {number}: intent is required unless injection: true")
+    also_values = entry.get("also") or []
+    try:
+        intent = Intent(intent_value) if intent_value is not None else None
+        also = tuple(Intent(value) for value in also_values)
+    except ValueError as error:
+        raise InvalidCasesError(f"case {number}: unknown intent ({error})") from None
+    return EvaluationCase(
+        text=text, language=language, intent=intent, injection=injection, also=also
+    )

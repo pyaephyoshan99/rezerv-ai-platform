@@ -1,0 +1,72 @@
+# Local development stack: the WhatsApp AI and its own PostgreSQL container.
+#
+#   docker compose up --build    # WhatsApp AI (port 8001) + its database
+#   docker compose down          # stop (add -v to also delete the database)
+#
+# Settings: each service reads its own file, here services/whatsapp_ai/.env (copy
+# services/whatsapp_ai/.env.example first). The database URL is overridden below so the
+# service uses its container. Compose-level values (WHATSAPP_AI_PORT, MCP_URL_IN_DOCKER,
+# POSTGRES_*) come from the shell. Local development only: staging and production use
+# Rezerv's managed database and secret manager.
+
+services:
+  # --- WhatsApp AI -----------------------------------------------------------------------
+  whatsapp-ai:
+    build:
+      context: .
+      dockerfile: services/whatsapp_ai/Dockerfile
+    image: rezerv-whatsapp-ai:local
+    env_file: services/whatsapp_ai/.env
+    environment:
+      APP_ENV: development
+      # Inside the container the app always listens on 0.0.0.0:8001.
+      APP_HOST: 0.0.0.0
+      APP_PORT: "8001"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-orchestrator}:${POSTGRES_PASSWORD:-orchestrator}@whatsapp-postgres:5432/${POSTGRES_DB:-orchestrator}
+      # The MCP server runs on this machine, outside the container. Override with
+      # MCP_URL_IN_DOCKER when it runs elsewhere.
+      MCP_URL: ${MCP_URL_IN_DOCKER:-http://host.docker.internal:8003/mcp}
+      MCP_APPROVED_TOOLS_FILE: /config/mcp_approved_tools.json
+    volumes:
+      # The approved MCP tool contracts (python -m whatsapp_ai.cli.snapshot_mcp_tools).
+      - ./services/whatsapp_ai/dev:/config:ro
+    extra_hosts:
+      # host.docker.internal on Linux too (Docker Desktop provides it on macOS and Windows).
+      - "host.docker.internal:host-gateway"
+    ports:
+      # This machine only (127.0.0.1), never the network. Host port 8001; set
+      # WHATSAPP_AI_PORT to use another one if 8001 is taken.
+      - "127.0.0.1:${WHATSAPP_AI_PORT:-8001}:8001"
+    depends_on:
+      whatsapp-postgres:
+        condition: service_healthy
+    healthcheck:
+      # The slim image has no curl; Python is always there.
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')" ]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  whatsapp-postgres:
+    image: postgres:16-alpine
+    environment:
+      # Names kept from before the services were split, so existing local data still works.
+      POSTGRES_USER: ${POSTGRES_USER:-orchestrator}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-orchestrator}
+      POSTGRES_DB: ${POSTGRES_DB:-orchestrator}
+    ports:
+      # This machine only, on 55432 so it does not clash with a PostgreSQL you already run.
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres-data:

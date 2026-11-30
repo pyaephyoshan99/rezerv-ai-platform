@@ -1,0 +1,17 @@
+[project]
+name = "rezerv-common"
+version = "0.1.0"
+description = "Code shared by the Rezerv AI services: logging, HTTP errors and middleware, SQL adapters, Anthropic usage, MCP transport."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "anthropic==2.8.0",
+    "fastapi==0.162.0",
+    "httpx2==2.16.0",
+    "mcp==2.3.0",
+    "psycopg-pool==3.3.3",
+    "psycopg[binary]==3.3.8",
+]
+
+[build-system]
+requires = ["uv_build>=0.9.22,<0.10.0"]
+build-backend = "uv_build"

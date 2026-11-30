@@ -1,0 +1,375 @@
+REZERV WHATSAPP AI - WHAT THE WHOLE SYSTEM DOES
+===============================================
+Plain-language overview for anyone on the team. Last updated: 2026-11-29.
+
+
+1. IN ONE PARAGRAPH
+-------------------
+Studios using Rezerv receive customer messages on WhatsApp (later also Facebook
+Messenger, Instagram and website chat). The AI Orchestrator is the "brain" that reads
+each customer text and decides what to do: answer it, guide the customer through a
+booking, cancellation or credit purchase, hand the conversation to studio staff, or stay
+silent. It only proposes a reply. The Rezerv messaging gateway decides whether to
+actually send it. The AI never sends messages, never keeps copies of what customers
+write, and never changes bookings directly. Every change goes through Rezerv's own
+booking system, and only when the customer has clearly confirmed.
+
+
+2. WHERE IT SITS
+----------------
+
+  Customer (WhatsApp)
+       |
+       v
+  Meta WhatsApp Cloud API
+       |
+       v
+  Rezerv messaging gateway (.NET)
+       - receives the message, checks it is genuine, finds the studio
+       - keeps the full conversation history (customer, AI and staff messages)
+       - knows whether staff have taken over, paused the AI, or are active
+       |
+       |  POST /api/v1/ai/messages  (one text message + last 10 messages + ownership)
+       v
+  AI ORCHESTRATOR (this service)
+       - decides what to reply, using:
+           * studio settings (hours, location, FAQ, AI rules)  -> Rezerv studio config
+           * classes, prices, bookings, credits                -> Rezerv MCP server
+           * understanding free text                           -> an LLM
+       |
+       |  proposed reply (or "no action") + metadata
+       v
+  Rezerv messaging gateway
+       - waits briefly so staff can answer first
+       - checks nothing changed (staff took over?) and drops the reply if so
+       - sends it to the customer
+
+
+3. WHAT HAPPENS TO ONE MESSAGE (STEP BY STEP)
+---------------------------------------------
+ 1. Security check. Only the gateway may call the service (secret token). The request
+    must be well formed and text only. Images and voice notes are rejected. When the
+    customer taps a list row or a Yes/No button, the gateway sends its number as text.
+ 2. Studio check. The studio must exist in Rezerv's configuration, and the gateway's
+    copy of the studio settings must be current.
+ 3. Duplicate check. If the same message arrives twice (network retries), it is
+    processed once. The second copy gets the same answer, or "no action" if the first is
+    still being processed.
+ 4. One message at a time. Messages in the same conversation are handled in order, even
+    when several copies of the service are running.
+ 5. Should the AI speak at all? The AI stays silent ("no action") when:
+      - a newer gateway update has already been seen (the message is out of date)
+      - staff have taken over the conversation
+      - the AI is paused for this conversation
+      - the AI is not allowed for this conversation
+      - the studio has switched the AI off
+      - the team covers chats now and should answer (the "outside business hours"
+        mode): during the studio's opening hours, or its own custom staff hours
+      - the studio is open and staff are active (the "off hours and idle" mode)
+    Exception: if the studio turned on "back up my team", a message the team has not
+    answered within the studio's backup time (for example 10 minutes) is answered by
+    the AI after all. Staff takeover and pauses still win.
+    If the studio answers members only, a number Rezerv does not know goes straight to
+    staff ("Needs reply"), before any AI model is used.
+    When staff take over or pause the AI, any numbered list or YES/NO question the AI
+    was waiting on is dropped. The same happens when the gateway's ownership counter
+    (state_version) has moved on, for example after staff hand the conversation back.
+    So an old "1" or "YES" can never book or cancel something after a takeover.
+    Before the next steps: if the customer's language has no prewritten text yet, the
+    fixed messages are translated once (AI model) and saved for every later message. If
+    a payment link was sent, the AI asks Rezerv whether it was paid; a paid booking is
+    confirmed at once.
+ 6. Commands. "STAFF" hands the customer to the team. "MENU" shows a numbered list of
+    what the AI can help with. No AI model is used for these.
+ 7. Safety checks before any AI model is used:
+      - Attempts to manipulate the AI ("ignore your instructions", "show your system
+        prompt", fake chat markers) in the seven main languages are caught by fixed
+        patterns and go straight to staff. They are never sent to the AI model.
+      - In any other language, the AI model flags a manipulation attempt while reading
+        the message (step 9); it then goes to staff without an answer being written.
+ 8. Pending answers. If the customer was choosing from a numbered list or answering a
+    confirmation, their reply is handled directly, without the AI model. Confirmations
+    show "1 (YES) / 2 (NO)". "1"/"YES" or "2"/"NO" only count while a confirmation is
+    actually waiting; at other times a number is a menu choice. Tapping a list row or the
+    Yes/No button sends the same number, so taps and typing work the same way.
+ 9. Understanding free text. The AI model reads the message (with recent history) and
+    labels it: greeting, opening hours, location, FAQ, class schedule, availability,
+    prices, memberships, booking, cancellation, buying credits, wants a person,
+    complaint, refund, membership freeze, payment problem, medical question, or unknown. A message that asks several things
+    ("when do you open and how much is a class?") gets every label that applies, in
+    one model call. It also notes the language (any
+    language, not only the seven main ones) and whether the customer sounds upset.
+    The steps of a turn are wired as a LangGraph conversation graph; code, not the AI
+    model, chooses every next step. Any class name, date or time it extracts is
+    checked by code before use: no past dates, real dates only, the studio's time zone,
+    daylight-saving changes handled.
+10. Escalation rules (fixed, predictable). These go to staff with a "Need Attention" reason,
+    even when they are only one part of a message that asks several things:
+      wants a person           -> human_requested
+      complaint                -> complaint
+      refund or fee waiver     -> refund_request
+      freeze or pause a membership -> membership_freeze
+      failed or missing payment    -> payment_problem
+      injury/medical/pregnancy -> medical_question
+      sounds upset             -> negative_sentiment (unless the studio turned this off)
+      manipulation attempt     -> suspected_prompt_injection
+      unknown / not possible   -> unsupported_request
+      AI or system failure     -> tool_failure
+      unverified customer asks for something private -> lead_pending
+11. Doing the work:
+      - Information questions are answered from trusted facts only (studio settings or
+        Rezerv data). The AI model writes the answer in the customer's language, then
+        code checks it before use: it must cite the facts it used, be in the right
+        language, and contain no number, link or email that is not in those facts. If
+        the check fails, the customer is handed to staff instead of being given a guess.
+        All information questions of one message are answered together, in one reply
+        written from all their facts (still one model call).
+      - Booking, cancelling and buying credits follow guided steps (see section 6). At
+        most one of them starts per message; information questions in the same message
+        are answered first, in the same reply, before the numbered list.
+12. The reply is assembled from prewritten fixed text:
+      [studio opening line] [AI disclosure: "You're chatting with Rezerv AI on behalf of ...
+                             Type STAFF anytime for a human."]
+                            (only on the first AI reply of a session)
+      the answer
+      "Reply STAFF to speak to our team."   (on every later AI reply)
+    When the reply asks the customer to choose (the menu, a class, a booking to cancel,
+    a credit package) or to confirm (Yes/No), it also carries the choices as a WhatsApp
+    list ("See classes") or Yes/No buttons, with a short version of the message that
+    leaves out the numbered lines. The gateway sends that when it can; otherwise the
+    numbered text, so a customer can always type the number instead.
+13. Saving. The new conversation step and the final answer are saved together, so a
+    retry always gets the same answer.
+14. The whole decision has a time limit (20 seconds by default). If the AI model or
+    Rezerv's systems are too slow or fail, the customer gets a polite handoff to staff.
+    They never get an error.
+15. Cost tracking. Every response reports the AI model used, the number of model calls
+    and the tokens used (llm_usage), so cost per message can be measured.
+
+
+4. THE MENU
+-----------
+Typing MENU shows only options that would actually work for this customer, for example:
+
+    Here's what I can help with:
+    1. Class schedule
+    2. Book a class
+    3. Cancel a booking
+    4. Buy class credits
+    5. Prices
+    6. Memberships
+    7. Opening hours
+    8. Location
+    9. Speak to our team
+    Reply with a number.
+
+On WhatsApp the same options open from a "See options" button as a list to tap.
+
+Options that are not permitted are hidden: booking for unverified customers, features
+the studio disabled, and features Rezerv has not approved yet. "Speak to our team" is
+always offered. The list expires after 15 minutes. Thai and full-width digits are
+accepted.
+
+
+5. STUDIO SETTINGS (THE AI AGENT PAGE)
+--------------------------------------
+Each studio chooses on the Rezerv dashboard (Inbox > AI Agent) how the AI behaves. The
+AI reads these settings from Rezerv with the studio profile; studios that have not set
+them keep the defaults (details: docs/ai-agent-settings.md).
+
+  When it replies     Outside business hours (recommended), always, or off. Custom
+                      staff hours instead of the opening hours. "Back up my team":
+                      answer a message the team has not answered within 5-30 minutes.
+  Who it talks to     Everyone (new numbers too) or members only.
+  What it can do      Answer questions, book classes, cancel, send purchase links, save
+                      new contacts to Leads (saving leads is done by Rezerv).
+  Always staff        Refunds, membership freezes, payment problems and complaints;
+                      the studio cannot change this.
+  Hand over when      The client asks for a person or the AI cannot do it (always), and
+                      when the client sounds upset (the studio can turn this off).
+  Quiet after staff   After a staff reply the AI stays quiet for 1-24 hours (the gateway
+                      applies this, including replies from the WhatsApp Business app).
+  How it sounds       Friendly, professional, or short and simple; reply in the client's
+                      language or English only; extra notes the AI may use as facts.
+
+
+6. THE GUIDED WORKFLOWS
+-----------------------
+All three need a verified customer, the studio's permission, a switched-on feature flag
+and Rezerv's approved tool. They are currently switched off until Rezerv approves the
+write tools.
+
+BOOK A CLASS
+  1. Customer asks to book. The AI lists matching upcoming classes, numbered
+     (class | date (weekday) time | location).
+  2. Customer picks a number. The AI checks there is space and the customer is allowed
+     to book it.
+  3. The AI shows a summary: "Reply 1 (YES) to confirm or 2 (NO) to cancel."
+  4. On 1 (YES), everything is checked again (the class may have filled up), then the
+     booking is made with a unique key, so a retry can never book twice.
+  5. "You're booked" is said only if Rezerv confirms it. Anything unclear goes to staff.
+
+CANCEL A BOOKING
+  1. The AI lists the customer's upcoming bookings that can be cancelled.
+  2. Customer picks one. The AI shows Rezerv's own cancellation terms or fees. If
+     Rezerv provides no terms, a person must explain them, so it hands off.
+  3. On 1 (YES), it is checked again, cancelled with a unique key, and confirmed only if
+     Rezerv says "cancelled".
+  The AI never promises refunds or exceptions.
+
+BUY CLASS CREDITS
+  1. The AI lists credit packages with real prices from Rezerv.
+  2. Customer picks one. Rezerv creates a secure checkout link and the AI sends it.
+  3. If no link comes back, the AI says a team member will send one, and hands off.
+  The AI never takes card details, never claims a payment went through, and never
+  changes credit balances.
+
+AVAILABILITY ("Is the 9am yoga full?", "How many spots are left in each class?")
+  Every matching class (up to 9) is checked at once and answered in one reply: the spots
+  left, or that the class is full. No numbered choice is needed. No match gets a fixed
+  "no matching classes" reply. Nothing is booked.
+
+
+7. LANGUAGES
+------------
+The AI replies in whatever language the customer writes in.
+- Detection: the AI model names the language while reading the message. Code checks it
+  against the writing system (Thai, Chinese, Japanese, Korean, Hindi and so on), and a
+  conversation keeps its language when a message gives no clue (for example just "2").
+- AI-written answers: generated in the customer's language and rejected if they come
+  back in the wrong one. For Latin-alphabet languages (English, Spanish, Malay...) the
+  model must also declare the language it wrote in.
+- Fixed messages (disclosure, handoffs, menus, confirmations):
+    * Seven main languages - English, Thai, Chinese, Japanese, Indonesian, Malay and
+      Filipino - are prewritten in services/whatsapp_ai/src/whatsapp_ai/localization/customer_copy.yaml. Only English
+      is final; the others are drafts that need native-speaker approval.
+    * Any other language (e.g. Korean, Hindi, Spanish) - the first customer in that
+      language triggers one machine translation of all fixed messages from English.
+      Code checks it (placeholders, STAFF/MENU/YES/NO kept, right writing system), then
+      it is saved in the database and reused by every copy of the service, also after
+      a restart. A native speaker can review it with
+      `python -m whatsapp_ai.cli.review_translations` (export, edit, approve); the reviewed
+      text replaces the machine one.
+    * Until a usable translation exists, fixed messages are sent in English. A turn
+      waits at most 8 seconds for it; a failed language is retried after 5 minutes.
+    * Only our English fixed text is sent for translation, never customer messages.
+- Whether unreviewed machine translations may be shown in production is an open
+  decision (see docs/decisions-and-open-questions.md).
+
+
+8. WHAT IT STORES (AND WHAT IT DOES NOT)
+----------------------------------------
+Stored, in PostgreSQL, shared by all copies of the service:
+  - Conversation step: e.g. "waiting for YES/NO", the offered list, the chosen class.
+    Deleted after 24 hours of inactivity.
+  - Processed message IDs and the proposed reply, so retries get the same answer.
+    Deleted after 7 days.
+  - Short "busy" locks so one conversation is handled one message at a time.
+    Seconds long.
+  - Machine translations of our fixed messages, one row per language and version of
+    the English text. They contain no customer data. A change to the English text
+    makes a new version, so outdated translations are never used; unreviewed outdated
+    rows are deleted after a day, reviewed ones are kept.
+  - LLM usage counters per conversation (current minute and hour) and the estimated
+    cost per studio per day, for the limits. No message text. Deleted when the window
+    ends (cost rows after 2 days).
+Not stored:
+  - What customers write. History arrives with each request and is discarded after.
+  - Payment details, passwords or tokens.
+A cleanup job deletes expired data automatically. One conversation's data can be
+deleted on request:
+  python -m whatsapp_ai.cli.delete_conversation --studio-id S --channel whatsapp --conversation-id C
+
+
+9. WHAT IT NEVER DOES
+---------------------
+- Send messages to customers. The gateway does that.
+- Access the booking database directly. It only uses Rezerv's approved tools.
+- Let the AI model choose or run tools. Code decides every action.
+- Invent prices, times, availability, links or policies. If the trusted data is
+  missing, it hands off to staff.
+- Book, cancel or charge without an explicit YES, a fresh re-check and Rezerv's
+  confirmation.
+- Promise refunds, fee waivers, policy exceptions or medical advice.
+- Send proactive or marketing messages. It only replies to customer messages.
+- Contain fake or sample business data. Test data lives only in the tests.
+
+
+10. HOW SAFE IS IT? (LAYERS)
+---------------------------
+  Input:    text only, size limits, cleaned text, manipulation detection before
+            any AI call.
+  Decision: fixed lists of allowed intents and actions; verification, studio permissions
+            and feature flags are checked in code; the AI model's output never grants
+            permission.
+  Output:   generated answers must cite trusted facts, match the language, and contain
+            no unknown numbers, links or emails. Legal and system texts are fixed.
+  Action:   writes need a verified customer, studio permission, a feature flag, a
+            pending confirmation, a re-check, a unique key and Rezerv's confirmed result.
+  Failure:  anything slow, broken or uncertain becomes a polite handoff to staff.
+
+
+11. CURRENT STATUS (2026-11-29)
+-------------------------------
+Built and tested (an automated offline test suite, run with `uv run pytest`, plus
+opt-in live checks against the real AI model):
+  - Secure API, request limits, error handling, structured logging, readiness checks
+  - Deduplication, ordering and conversation state on PostgreSQL (SQLite for local use)
+  - All conversation rules, menus, commands, escalation and handoffs, routed through a
+    LangGraph conversation graph
+  - Replies in any language: seven prewritten languages plus saved machine
+    translations; manipulation detection; answer checking
+  - Numbered 1 (YES) / 2 (NO) confirmations, and old confirmations dropped after a
+    staff takeover or hand-back
+  - Token usage per message
+  - Booking, cancellation, credits and availability workflows (tested with fake data)
+  - Studio settings and business data from the MCP server (the local server until
+    Rezerv's approved contracts arrive)
+  - The AI Agent settings: AI hours and staff hours, backup after N minutes, members
+    only, always-staff topics, upset handover, tone, English only, studio notes
+  - Lists and Yes/No buttons to tap on WhatsApp, with the numbered text as fallback
+  - Docker image and Docker Compose for local use
+  - An internal test console (Gradio) that plays the gateway, for demos and QA. It runs
+    on the developer's machine only and is not part of the production image:
+      uv run --group console python -m services.whatsapp_ai.tools.test_console
+  - Every application module, class and function documented (PEP 257, Google
+    style), checked automatically by the linter
+
+Waiting for Rezerv (the service deliberately reports "not ready" until then):
+  - Where studio settings come from, and their format (decision D-05), including the
+    AI Agent settings in the studio profile (docs/ai-agent-settings.md)
+  - MCP server address, login method and the approved list of tools (D-01 to D-03)
+  - Approval of booking/cancel/checkout tools and their duplicate protection (D-04, D-14)
+  - Approved LLM provider and data agreement (D-10)
+  - Approved wording of the AI disclosure and native-speaker review of the translations (D-13)
+  - Gateway login method, customer verification and history rules (D-06 to D-09),
+    including confirmation that state_version also rises on a staff hand-back
+  - Whether unreviewed machine-translated fixed messages may be shown to customers
+  - Gateway: sending lists and buttons, the backup timer, and the quiet time after
+    staff replies (docs/gateway-integration.md, docs/ai-agent-settings.md)
+All open items are tracked in docs/decisions-and-open-questions.md.
+
+
+12. GLOSSARY
+------------
+  Gateway            Rezerv's .NET service that talks to WhatsApp and owns history,
+                     ownership and the actual sending.
+  MCP server         Rezerv's tool server that exposes business data (classes, prices,
+                     bookings) to the AI in a controlled way.
+  LLM                The AI language model used to understand free text and to word
+                     answers from trusted facts.
+  Handoff / Need     The conversation is flagged for studio staff with a reason; the
+  Attention          customer is told someone will reply.
+  Disclosure         The required notice that the customer is talking to an AI.
+  state_version      The gateway's counter of ownership changes; lets the gateway drop
+                     replies that became out of date, and lets the AI drop a pending
+                     confirmation after a takeover or hand-back.
+  LangGraph          The library that wires each step of a message turn as a graph;
+                     code decides which step comes next.
+  Fixed messages     Our own prewritten texts (disclosure, menus, confirmations,
+                     handoffs), as opposed to answers the AI model writes.
+  Machine            Automatic translation of the English fixed messages into a
+  translation        language without prewritten text; checked, then saved and reused.
+  Grounding          Checking that a generated answer only uses trusted facts.
+  Idempotency key    A unique key per write so a retried request cannot book or charge
+                     twice.

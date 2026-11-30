@@ -1,0 +1,305 @@
+REZERV WHATSAPP AI - DATABASE TABLES EXPLAINED
+==============================================
+What the WhatsApp AI stores, table by table and column by column.
+Source of truth: services/whatsapp_ai/src/whatsapp_ai/storage/sql_statements.py. Last updated: 2026-11-29.
+
+Studio settings (including the AI Agent settings) are not stored here: they are read
+from Rezerv with the studio profile on every message (cached for 60 seconds).
+
+
+1. THE SHORT VERSION
+--------------------
+The AI Orchestrator has its own small database with 6 tables. It is PostgreSQL in
+staging and production, and SQLite for local development. Both run the same SQL.
+
+  Table                       What it remembers                              Kept for
+  --------------------------  ---------------------------------------------  ----------------------
+  conversation_states         Where each conversation is in a guided flow     24 h after last message
+  message_claims              Which messages were handled, and the answer     7 days
+  conversation_leases         Which server is working on a conversation now   30 seconds
+  fixed_text_translations     Machine translations of fixed English text      Until the text changes
+  conversation_llm_windows    LLM messages per conversation (rate limits)     Until the minute/hour ends
+  studio_llm_spend            Estimated LLM cost per studio per day (budget)  2 days
+
+What is NEVER stored:
+  - Customer message text. The gateway keeps the conversation history and sends the
+    last 10 messages with every call.
+  - Customer names, phone numbers or emails.
+  - Rezerv business data (classes, bookings, prices). That is read live from the
+    Rezerv MCP server every time.
+
+The only text written to the database is the AI's own reply (inside message_claims,
+for 7 days, so a retried message gets the identical answer) and fixed studio-neutral
+text like menus and confirmations (fixed_text_translations).
+
+
+2. RULES THAT APPLY TO EVERY TABLE
+----------------------------------
+Names
+  - Table and column names are lowercase with underscores (snake_case).
+  - A name says what the value is, with its unit when it has one:
+      expires_at, created_at, updated_at   -> a moment in time
+      cost_micro_usd                       -> money in micro-dollars
+      message_count, revision              -> whole numbers that count up
+      *_json                               -> a JSON document stored as text
+      *_id                                 -> an identifier made by someone else
+
+The three identifiers
+  Most tables are keyed by the same three columns, which together name one
+  conversation (or, with message_id, one message):
+      studio_id        the Rezerv business, e.g. "studio_101" (the request's
+                       business_id)
+      channel          where the message came from: "whatsapp" (later
+                       "facebook_messenger", "instagram_messenger", "web_chat")
+      conversation_id  the gateway's id for the conversation, e.g. "conv_8f3a2c"
+  The studio_id is always part of the key, so one studio's rows can never be read
+  for another studio.
+
+Times
+  - Every time column is UTC epoch seconds (a number like 1793710200.0), stored as
+    DOUBLE PRECISION. PostgreSQL and SQLite compare these numbers identically, which
+    is why no database-specific date type is used.
+
+Expiry and cleanup
+  - Tables with an expires_at column hold short-lived data. Every server runs a
+    cleanup job every 5 minutes (CLEANUP_INTERVAL_SECONDS) that deletes expired rows.
+    Expired rows are also ignored on read, so cleanup timing never changes behavior.
+
+Creation
+  - Tables are created automatically the first time the service touches the
+    database ("CREATE TABLE IF NOT EXISTS"). There is no separate migration step yet
+    (decision D-11). On PostgreSQL an advisory lock stops two servers starting at the
+    same moment from creating them twice.
+
+Concurrency
+  - Every write is one short transaction. No transaction is held open while the LLM
+    or the MCP server is called.
+
+
+3. THE TABLES
+-------------
+
+3.1 conversation_states
+    Where a conversation is in a guided flow: an open menu, a class being booked,
+    a YES/NO waiting for an answer. One row per conversation.
+
+    Primary key: (studio_id, channel, conversation_id)
+    Index:       expires_at (for cleanup)
+
+    Column           Type              Meaning
+    ---------------  ----------------  ------------------------------------------------
+    studio_id        TEXT              The studio (see section 2)
+    channel          TEXT              The channel (see section 2)
+    conversation_id  TEXT              The conversation (see section 2)
+    state_json       TEXT (JSON)       The workflow state; fields listed below
+    revision         BIGINT            Starts at 1, +1 on every save. A save only
+                                       succeeds if the revision is still the one that
+                                       was read, so two servers can never overwrite
+                                       each other ("optimistic concurrency")
+    updated_at       DOUBLE PRECISION  When the state was last saved
+    expires_at       DOUBLE PRECISION  updated_at + 24 hours (WORKFLOW_SESSION_TTL_SECONDS).
+                                       Each message moves it forward, so a conversation
+                                       is forgotten 24 hours after its last message
+
+    Fields inside state_json:
+      workflow_state         The current step:
+                               idle, awaiting_menu_selection, awaiting_class_selection,
+                               awaiting_booking_confirmation,
+                               awaiting_cancellation_selection,
+                               awaiting_cancellation_confirmation,
+                               awaiting_credit_package_selection, checkout_link_issued,
+                               human_handoff, completed
+      language               The customer's language code (en, th, ko, ...) or null
+      offered_choices        The ids behind a numbered list; reply "2" picks the
+                             second id. Ids only, never text
+      choice_purpose         What the list is for: main_menu, booking, cancellation,
+                             credit_package, or null
+      choices_expire_at      When the list or YES/NO stops being valid (10 minutes
+                             for workflow choices, 15 for the main menu)
+      selected_occurrence_id The class session being booked, or null
+      selected_booking_id    The booking being cancelled, or null
+      selected_package_id    The credit package being bought, or null
+      highest_state_version  The highest gateway state_version seen. When the gateway
+                             sends a higher one (staff took over and handed back),
+                             old menus and YES/NO are dropped
+
+    Example state_json:
+      {"workflow_state": "awaiting_booking_confirmation", "language": "en",
+       "offered_choices": [], "choice_purpose": null,
+       "choices_expire_at": "2026-11-18T10:40:00Z",
+       "selected_occurrence_id": "occ_552", "selected_booking_id": null,
+       "selected_package_id": null, "highest_state_version": 18}
+
+
+3.2 message_claims
+    One row per message the service has received. It makes processing idempotent:
+    the gateway can safely retry the same message_id and gets the identical answer,
+    with no second LLM call and no second booking.
+
+    Primary key: (studio_id, channel, message_id)
+    Indexes:     expires_at (cleanup); (studio_id, channel, conversation_id) (to delete
+                 one conversation's claims)
+
+    Column            Type              Meaning
+    ----------------  ----------------  -----------------------------------------------
+    studio_id         TEXT              The studio
+    channel           TEXT              The channel
+    message_id        TEXT              The gateway's message id (WhatsApp "wamid...")
+    conversation_id   TEXT              The conversation the message belongs to
+    status            TEXT              in_progress -> a server is handling it now
+                                        completed   -> done; response_json is the answer
+                                        failed      -> handling failed; a retry may
+                                                       claim it again
+    claim_token       TEXT              Random id of the attempt that owns the claim.
+                                        Only that attempt can complete or fail it
+    lease_expires_at  DOUBLE PRECISION  How long the in_progress attempt owns the
+                                        message (30 s, MESSAGE_CLAIM_LEASE_SECONDS).
+                                        If that server dies, another can take over
+                                        after this time
+    response_json     TEXT (JSON)       The complete response returned to the gateway
+                                        (the AI reply and its tappable choices,
+                                        intents, workflow_state, llm_usage, ...;
+                                        see docs/api-contract.md).
+                                        Null until completed
+    created_at        DOUBLE PRECISION  When the message was first claimed
+    expires_at        DOUBLE PRECISION  created_at + 7 days (MESSAGE_DEDUP_RETENTION_SECONDS)
+
+    Lifecycle:
+      new message      -> row inserted as in_progress
+      decided          -> status completed, response_json saved (in the same
+                          transaction as conversation_states, so both or neither)
+      error / timeout  -> status failed, so the gateway's retry can process it again
+      same id again    -> completed: the stored response is returned
+                          in_progress: "no_action" with duplicate_in_progress
+
+
+3.3 conversation_leases
+    Makes sure only one server handles one conversation at a time, so two quick
+    messages from the same customer are processed in order. One row while a message
+    is being handled; deleted when it is done.
+
+    Primary key: (studio_id, channel, conversation_id)
+
+    Column           Type              Meaning
+    ---------------  ----------------  ------------------------------------------------
+    studio_id        TEXT              The studio
+    channel          TEXT              The channel
+    conversation_id  TEXT              The conversation
+    holder_id        TEXT              Random id of the request holding the lease
+    expires_at       DOUBLE PRECISION  Now + 30 seconds. If the server dies, the lease
+                                       frees itself after this time
+
+    A second message for the same conversation waits up to
+    CONVERSATION_LOCK_TIMEOUT_SECONDS for the lease, then gets 503 conversation_busy
+    and the gateway retries it.
+
+
+3.4 fixed_text_translations
+    Machine translations of the service's fixed English text (menus, confirmations,
+    handoff text, weekday names) for languages without approved translations, such as
+    Korean or Hindi. Shared by every server and kept across restarts, so each language
+    is translated once. Contains no customer data.
+
+    Primary key: (language, source_version)
+
+    Column            Type              Meaning
+    ----------------  ----------------  -----------------------------------------------
+    language          TEXT              Language code, e.g. "ko", "hi", "pt-BR"
+    source_version    TEXT              A hash of the English text. When the English
+                                        text changes, the hash changes, and a new
+                                        translation is made for the new version
+    translation_json  TEXT (JSON)       Every fixed message and weekday name in that
+                                        language
+    review_status     TEXT              machine  -> made by the LLM
+                                        reviewed -> checked or corrected by a person
+                                        (python -m whatsapp_ai.cli.review_translations)
+    created_at        DOUBLE PRECISION  When the row was saved
+
+    No expiry. Unreviewed translations of an OLD English version are deleted one day
+    after the English text changes (so servers still on the old version during a
+    deploy keep working). Reviewed rows are never deleted automatically.
+    The 7 prewritten languages (en, th, zh, ja, id, ms, fil) never appear here; their
+    text lives in services/whatsapp_ai/src/whatsapp_ai/localization/customer_copy.yaml.
+
+
+3.5 conversation_llm_windows
+    Counts how many messages in a conversation called the LLM in the current clock
+    minute and clock hour, for the rate limits (LLM_RATE_LIMIT_PER_MINUTE, default 10,
+    and LLM_RATE_LIMIT_PER_HOUR, default 60). Two rows per active conversation at most.
+
+    Primary key: (studio_id, channel, conversation_id, window_name)
+    Index:       expires_at (cleanup)
+
+    Column           Type              Meaning
+    ---------------  ----------------  ------------------------------------------------
+    studio_id        TEXT              The studio
+    channel          TEXT              The channel
+    conversation_id  TEXT              The conversation
+    window_name      TEXT              "minute" or "hour"
+    window_start     DOUBLE PRECISION  Start of the UTC clock window the count belongs
+                                       to, e.g. 10:42:00 for the minute or 10:00:00 for
+                                       the hour
+    message_count    BIGINT            LLM messages in that window. When a message
+                                       arrives in a new window, the row is reset to 1
+    expires_at       DOUBLE PRECISION  The end of the window (window_start + 60 s or
+                                       + 3600 s)
+
+    Only messages that actually called the LLM are counted. MENU, STAFF, numbered
+    replies and YES/NO are never counted and never limited.
+
+
+3.6 studio_llm_spend
+    The estimated LLM cost of each studio per studio-local day, for the optional daily
+    budget (STUDIO_DAILY_LLM_BUDGET_USD, off by default). One row per studio per day.
+
+    Primary key: (studio_id, spend_day)
+    Index:       expires_at (cleanup)
+
+    Column          Type              Meaning
+    --------------  ----------------  -------------------------------------------------
+    studio_id       TEXT              The studio
+    spend_day       TEXT              The date in the studio's own timezone,
+                                      YYYY-MM-DD, e.g. "2026-11-18"
+    cost_micro_usd  BIGINT            Estimated cost so far that day, in micro-dollars
+                                      (1 USD = 1,000,000; so 2500 = $0.0025). Estimated
+                                      from LLM_INPUT/OUTPUT_PRICE_PER_MILLION; for
+                                      monitoring, not billing
+    expires_at      DOUBLE PRECISION  2 days after the first cost of that day, so the
+                                      day is complete in every timezone
+
+    Contains no customer data: only a studio id, a date and a number.
+
+
+4. HOW THE TABLES WORK TOGETHER FOR ONE MESSAGE
+-----------------------------------------------
+  1. message_claims          claim the message_id (a retry stops here and gets the
+                             stored answer)
+  2. conversation_leases     take the conversation's lease (one message at a time)
+  3. conversation_states     load the workflow state
+  4. conversation_llm_windows + studio_llm_spend
+                             read the counters: may this message call the LLM?
+  5. (no database)           decide: LLM, MCP, workflow
+  6. conversation_llm_windows + studio_llm_spend
+                             count the message and its cost, if the LLM was called
+  7. conversation_states + message_claims
+                             save the new state AND the completed answer in one
+                             transaction
+  8. conversation_leases     release the lease
+  fixed_text_translations is read (and written once per new language) whenever fixed
+  text is needed in a language without approved text.
+
+
+5. DELETING ONE CONVERSATION (PRIVACY REQUEST)
+----------------------------------------------
+Deleting a conversation removes its rows from conversation_states, message_claims,
+conversation_leases and conversation_llm_windows in one transaction. studio_llm_spend
+and fixed_text_translations are kept: they hold no data about the customer.
+
+
+6. SETTINGS THAT CONTROL HOW LONG DATA IS KEPT
+----------------------------------------------
+  WORKFLOW_SESSION_TTL_SECONDS       86400   conversation_states (24 hours)
+  MESSAGE_DEDUP_RETENTION_SECONDS    604800  message_claims (7 days)
+  MESSAGE_CLAIM_LEASE_SECONDS        30      claim and conversation lease length
+  CLEANUP_INTERVAL_SECONDS           300     how often expired rows are deleted
+The final retention periods are still an open decision (D-17).

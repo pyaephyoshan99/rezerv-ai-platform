@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Local configuration and state
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite3
+.env.bak
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+
+# AI evaluation reports (python -m services.whatsapp_ai.tools.evaluation)
+**/eval-results/
+
+# Local-only gateway stand-in and MCP tool dumps
+whatsapp_poc.py
+local_mcp_tools.json

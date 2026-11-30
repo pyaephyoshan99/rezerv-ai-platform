@@ -1,0 +1,78 @@
+[project]
+# The workspace root: not a package itself. It installs every workspace member into one
+# virtual environment for local development (uv sync). Each service and package declares
+# its own runtime dependencies in its own pyproject.toml.
+name = "rezerv-ai"
+version = "0.1.0"
+description = "Rezerv AI services: shared package (packages/) and services (services/)."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "rezerv-common",
+    "rezerv-whatsapp-ai",
+    "httpx>=0.28.1",  # FastAPI TestClient in the tests, and local test scripts
+]
+
+[dependency-groups]
+console = [
+    "gradio==6.31.0",  # internal test console only; never in the image
+]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.3",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/*", "services/*"]
+
+[tool.uv.sources]
+rezerv-common = { workspace = true }
+rezerv-whatsapp-ai = { workspace = true }
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+# Where first-party packages live, so imports sort into the right groups.
+src = ["packages/*/src", "services/*/src", "."]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # import sorting
+    "B",   # bugbear
+    "UP",  # pyupgrade
+    "SIM", # simplifications
+    "S",   # security (bandit)
+    "RUF", # ruff-specific
+    "D",   # docstrings (PEP 257, Google style)
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+# Documented on the class instead: __init__ and dunder methods need no docstring of their own.
+"packages/*/src/**" = ["D105", "D107"]
+"services/*/src/**" = ["D105", "D107"]
+"services/*/tools/**" = ["D105", "D107"]
+# Tests use plain asserts and hardcoded dummy credentials by design.
+"services/*/tests/**" = ["S101", "S105", "S106", "RUF001", "E501", "D"]
+"tests/**" = ["S101", "D"]
+
+[tool.pytest.ini_options]
+# Repository-wide checks, then each service's own tests. Every service keeps a plain
+# tests/ folder: importlib mode names test modules by their path from the repository root
+# (services.whatsapp_ai.tests.test_x), so two services' tests never collide, and test
+# helpers are imported by that full name.
+testpaths = ["tests", "services/whatsapp_ai/tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers --import-mode=importlib"
+consider_namespace_packages = true
+markers = [
+    "live: opt-in checks against real external services (never run in CI)",
+]
