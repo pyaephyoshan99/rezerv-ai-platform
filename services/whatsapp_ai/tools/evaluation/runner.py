@@ -36,6 +36,7 @@ async def evaluate_case(classifier: IntentClassifier, case: EvaluationCase) -> C
         case=case,
         intent=result.intent.value,
         intents=tuple(intent.value for intent in result.intents),
+        sentiment=result.sentiment.value,
         language=resolve_language(case.text, result.language, None),
         reached_staff=result.suspected_prompt_injection or escalation_reason(result) is not None,
         failure=result.failure.value if result.failure else None,

@@ -16,7 +16,6 @@ import asyncio
 import logging
 
 from rezerv_common.structured_logging import log_fields
-from whatsapp_ai.llm.reply_generator import GroundedReplyGenerator, ReplyRequest
 from whatsapp_ai.localization.customer_copy import Copy, localized
 from whatsapp_ai.models.business import Availability, ClassOccurrence, TrustedFact
 from whatsapp_ai.models.classification import ExtractedDetails
@@ -45,17 +44,9 @@ logger = logging.getLogger(__name__)
 class InformationAnswers:
     """Decides the reply to a message's information questions.
 
-    Args:
-        reply_generator: Writes a reply from trusted facts and checks its grounding.
+    Written answers come from the turn context's `written_reply`, the same LLM writer the
+    workflows use for their explanations.
     """
-
-    def __init__(self, reply_generator: GroundedReplyGenerator) -> None:
-        self._reply_generator = reply_generator
-
-    @property
-    def reply_generator(self) -> GroundedReplyGenerator:
-        """The generator, shared with workflows for their written explanations."""
-        return self._reply_generator
 
     async def answer(
         self, context: TurnContext, intents: tuple[Intent, ...], details: ExtractedDetails
@@ -124,16 +115,7 @@ class InformationAnswers:
         if not facts:
             # The trusted source has nothing relevant: never improvise an answer.
             return context.handoff(AttentionReason.UNSUPPORTED_REQUEST, intent)
-        reply = await self._reply_generator.generate(
-            ReplyRequest(
-                intents=intents,
-                language=context.language,
-                tone=context.policy.tone,
-                facts=facts,
-                customer_text=context.text,
-                recent_messages=context.request.recent_messages,
-            )
-        )
+        reply = await context.written_reply(intents, facts)
         if reply is None:
             return context.handoff(AttentionReason.TOOL_FAILURE, intent)
         return context.reply(intent, reply)
@@ -188,7 +170,7 @@ async def _no_match_intro(
             "Upcoming classes follow this reply as a list, so the reply does not list them.",
         ),
     ]
-    return await context.written_reply(intent, facts)
+    return await context.written_reply((intent,), facts)
 
 
 async def _answer_credit_balance(context: TurnContext) -> Decision:

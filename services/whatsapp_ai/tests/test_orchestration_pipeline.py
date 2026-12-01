@@ -7,7 +7,7 @@ import pytest
 
 from services.whatsapp_ai.tests.fakes.fake_llm import classification
 from services.whatsapp_ai.tests.support.orchestrator_harness import (
-    CHOICE_NOT_UNDERSTOOD,
+    CHOICES_EXPIRED,
     OrchestratorHarness,
 )
 from whatsapp_ai.models.domain import AttentionReason, Intent, SuppressionReason, WorkflowState
@@ -126,7 +126,7 @@ async def test_same_conversation_id_on_two_channels_does_not_collide(
 
     other_channel = await harness.send("1", channel="web_chat", message_id="m1")
 
-    assert CHOICE_NOT_UNDERSTOOD in other_channel.response.text
+    assert CHOICES_EXPIRED in other_channel.response.text
 
 
 async def test_rejections_are_logged_with_studio_and_reason(

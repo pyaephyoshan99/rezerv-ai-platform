@@ -170,11 +170,32 @@ async def check_availabilities(
             for occurrence in occurrences[:MAX_CLASSES_CHECKED]
         )
     )
+    _require_this_studio(context, availabilities)
+    return availabilities
+
+
+async def checked_availability(context: TurnContext, occurrence_id: str) -> Availability:
+    """check_availability for one class, refusing a class of another studio.
+
+    Raises:
+        BusinessToolError: CROSS_TENANT_RESULT when the backend returns another studio's
+            class; the graph turns it into a tool_failure handoff.
+    """
+    availability = await context.business_tools.check_availability(context.studio_id, occurrence_id)
+    _require_this_studio(context, [availability])
+    return availability
+
+
+def _require_this_studio(context: TurnContext, availabilities: list[Availability]) -> None:
+    """Raise CROSS_TENANT_RESULT when any class belongs to another studio.
+
+    The MCP adapter checks this too; the workflows check again before showing or booking
+    a class, so a wrong backend result never reaches a customer.
+    """
     if any(item.occurrence.studio_id != context.studio_id for item in availabilities):
         raise BusinessToolError(
             BusinessToolErrorKind.CROSS_TENANT_RESULT, BusinessOperation.CHECK_AVAILABILITY
         )
-    return availabilities
 
 
 def offer_class_choice(

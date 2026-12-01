@@ -59,6 +59,27 @@ def escalation_reason(
     return None
 
 
+def answer_escalation_reason(
+    classification: ClassificationResult, handover_when_upset: bool = True
+) -> AttentionReason | None:
+    """Return why an answer to the AI's own question (a lead's name) must go to staff, or None.
+
+    Like `escalation_reason`, but for text that is expected to be no request at all: a
+    name classifies as unknown, so unknown does not escalate, and a failed classification
+    is no reason to stop the answer from being used.
+    """
+    if classification.failure is not None:
+        return None
+    if classification.requires_human:
+        return AttentionReason.HUMAN_REQUESTED
+    known = tuple(intent for intent in classification.intents if intent is not Intent.UNKNOWN)
+    if escalating := first_escalating_intent(known):
+        return ESCALATING_INTENTS[escalating]
+    if handover_when_upset and classification.sentiment is Sentiment.NEGATIVE:
+        return AttentionReason.NEGATIVE_SENTIMENT
+    return None
+
+
 def first_escalating_intent(intents: tuple[Intent, ...]) -> Intent | None:
     """Return the first intent a person must handle, or None when there is none."""
     return next((intent for intent in intents if intent in ESCALATING_INTENTS), None)

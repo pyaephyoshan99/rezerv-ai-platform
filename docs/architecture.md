@@ -33,6 +33,8 @@ Gateway ──POST /api/v1/ai/messages──▶ FastAPI
         classify (LLM) + escalation rules      llm/classifier.py, conversation_graph/intent_rules.py
         routing to the next node               conversation_graph/edges.py, intent_rules.py
         answer and workflow nodes              information/, workflows/*
+          new lead (unknown number)            workflows/leads.py (consent -> name -> email, then staff;
+                                               a name or email answer is classified before it is used)
           finding requested classes            class_search.py (schedule, availability, booking)
           answering information questions      information/answers.py (one or several per message)
           facts for each question              information/facts.py
@@ -105,14 +107,15 @@ Rezerv dashboard sets them; the contract is [ai-agent-settings.md](ai-agent-sett
 
 | Setting | Applied in |
 |---|---|
-| `ai_mode` (`off`, `off_hours`, `always`) and `staff_hours` | `conversation_gate.py`, `business_hours.team_is_replying` |
+| `ai_mode` (`off`, `off_hours`, `off_hours_and_idle`, `always`) and `staff_hours` | `conversation_gate.py`, `business_hours.team_is_replying` |
 | `staff_backup_minutes` (answer if the team has not replied in N minutes) | `conversation_gate.staff_reply_is_overdue`, from `received_at` and `recent_messages` |
 | `audience` (`everyone`, `members_only`) | `orchestrator.py` (members only), `TurnContext.may_share_information` |
-| `allowed_actions` | Each workflow's blocker, the main menu |
+| `allowed_actions` | Each workflow's blocker, the main menu; `lead_capture` turns the new-lead flow on (`workflows/leads.py`, with `ENABLE_LEAD_CAPTURE`) |
 | `handover_when_upset` | `intent_rules.escalation_reason` |
 | `reply_language` (`client`, `english`) | `orchestrator.py` and `TurnContext.with_language` |
 | `tone` (`friendly`, `professional`, `short_and_simple`) | The reply-writing prompt (`reply_generation_v8`) |
 | `extra_knowledge` | A studio fact with FAQ and location answers (`information/facts.py`) |
+| `privacy_url` | The privacy line under the new-lead consent question (`workflows/leads.py`) |
 
 Refunds, complaints, medical questions, membership freezes and payment problems always
 go to staff, whatever the settings (`intent_rules.ESCALATING_INTENTS`).
@@ -200,7 +203,7 @@ Other language safeguards:
 | Input | request models, normalization, injection guard | Text only, size limits, normalized text, attacks handed to staff before any model call |
 | Decision | conversation graph edges, workflows | Fixed intent and operation allow-lists; verification, studio permissions and feature flags checked in code; model output never grants authority |
 | Output | grounding guard, response builder | Replies must cite provided facts, match the language, and contain no unknown links, emails or numbers; disclosure, STAFF line and handoffs are fixed copy |
-| Action | workflows | Writes need a verified customer, studio permission, feature flag, pending confirmation, revalidation, idempotency key and a confirmed backend result |
+| Action | workflows | Bookings, cancellations and checkouts need a verified customer, studio permission, feature flag, pending confirmation, revalidation, idempotency key and a confirmed backend result. The new-lead writes (`create_lead`, `update_lead`) are the only ones for unverified senders: they need the studio's `lead_capture` action, `ENABLE_LEAD_CAPTURE`, an audience other than `members_only` and the sender's YES to the consent question; the AI never stores or repeats the name or email |
 
 ## State and retention (FR-05, FR-25)
 

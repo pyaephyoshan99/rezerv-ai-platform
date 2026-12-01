@@ -34,7 +34,8 @@ class AiMode(StrEnum):
 class AllowedAction(StrEnum):
     """Capabilities a studio has enabled for the AI; anything not listed hands off to staff.
 
-    LEAD_CAPTURE is saved by Rezerv, not by the AI (docs/ai-agent-settings.md).
+    LEAD_CAPTURE lets the AI ask an unknown sender for consent, name and email and save
+    them as a lead in Rezerv (orchestration/workflows/leads.py, docs/ai-agent-settings.md).
     """
 
     FAQ = "faq"

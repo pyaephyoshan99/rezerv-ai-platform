@@ -20,7 +20,6 @@ from whatsapp_ai.models.requests import IncomingMessageRequest
 from whatsapp_ai.models.responses import MessageResponse
 from whatsapp_ai.models.studio import StudioPolicy
 from whatsapp_ai.orchestration.conversation_graph import ConversationGraph
-from whatsapp_ai.orchestration.information.answers import InformationAnswers
 from whatsapp_ai.orchestration.llm_limits import LlmLimits
 from whatsapp_ai.orchestration.orchestrator import Orchestrator, OrchestratorSettings
 from whatsapp_ai.orchestration.turn_context import FeatureFlags
@@ -65,7 +64,7 @@ class OrchestratorHarness:
             studio_config=self.studio_config,
             conversation_graph=ConversationGraph(
                 IntentClassifier(self.llm),
-                InformationAnswers(GroundedReplyGenerator(self.llm)),
+                GroundedReplyGenerator(self.llm),
                 FixedTextTranslations(CopyTranslator(self.llm), self.store),
             ),
             business_tools=self.tools if business_tools_configured else None,
@@ -130,6 +129,8 @@ STAFF_LINE = english(Copy.STAFF_INSTRUCTION)
 DISCLOSURE = english(Copy.DISCLOSURE, studio="Test Studio")
 HANDOFF = english(Copy.HANDOFF)
 CHOICE_NOT_UNDERSTOOD = english(Copy.CHOICE_NOT_UNDERSTOOD)
+CHOICES_EXPIRED = english(Copy.CHOICES_EXPIRED)
+HANDOFF_WAITING = english(Copy.HANDOFF_WAITING)
 
 
 def numbered_lines(text: str) -> list[str]:

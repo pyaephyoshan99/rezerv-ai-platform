@@ -168,6 +168,14 @@ messages:
     id: "Maaf, daftar itu sudah kedaluwarsa. Ketik MENU dan saya akan menampilkan pilihannya lagi."
     ms: "Maaf, senarai itu telah tamat tempoh. Taip MENU dan saya akan tunjukkan pilihan sekali lagi."
     fil: "Paumanhin, expired na ang listahang iyon. I-type ang MENU at ipapakita ko ulit ang mga pagpipilian."
+  handoff_waiting:
+    en: Our team has your message and will reply here soon.
+    th: ทีมงานได้รับข้อความของคุณแล้ว และจะตอบกลับที่นี่เร็ว ๆ นี้
+    zh: 我们的团队已收到您的消息，很快会在这里回复您。
+    ja: スタッフがメッセージを受け取りました。まもなくこちらで返信いたします。
+    id: Tim kami sudah menerima pesan Anda dan akan segera membalas di sini.
+    ms: Pasukan kami telah menerima mesej anda dan akan membalas di sini tidak lama lagi.
+    fil: Natanggap na ng aming team ang mensahe mo at sasagot sila rito sa lalong madaling panahon.
   no_matching_classes:
     en: Sorry, I couldn't find a class matching your request. Would you like to try another day or explore other classes? Type MENU to see your options.
     th: ขออภัยค่ะ/ครับ ไม่พบคลาสที่ตรงกับคำขอ ลองเลือกวันอื่นหรือดูคลาสอื่นไหมคะ/ครับ? พิมพ์ MENU เพื่อดูตัวเลือก

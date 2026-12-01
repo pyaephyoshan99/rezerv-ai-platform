@@ -120,6 +120,8 @@ Concurrency
       selected_occurrence_id The class session being booked, or null
       selected_booking_id    The booking being cancelled, or null
       selected_package_id    The credit package being bought, or null
+      checkout_id            The checkout link whose payment is awaited
+                             (checkout_link_issued), or null
       lead_interest          What an unknown sender asked for (an intent such as
                              book_class), saved with their lead, or null
       lead_capture_done      Whether the sender answered the new-lead questions (or

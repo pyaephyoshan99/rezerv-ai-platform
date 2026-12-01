@@ -14,7 +14,7 @@ from services.whatsapp_ai.tests.fakes.fake_business_tools import FakeBusinessToo
 from services.whatsapp_ai.tests.fakes.fake_llm import FakeLLMClient, classification
 from services.whatsapp_ai.tests.fakes.fake_studio_config import FakeStudioConfig
 from services.whatsapp_ai.tests.support.factories import build_policy, build_request_payload
-from services.whatsapp_ai.tests.support.orchestrator_harness import CHOICE_NOT_UNDERSTOOD
+from services.whatsapp_ai.tests.support.orchestrator_harness import CHOICES_EXPIRED
 from whatsapp_ai.dependencies import ServiceDependencies
 from whatsapp_ai.main import create_app
 from whatsapp_ai.models.studio import AiMode
@@ -216,4 +216,4 @@ def test_cross_studio_requests_do_not_share_state(api: TestClient, services: Ser
 
     other_studio = post(api, build_request_payload(text="1", business_id="studio_202")).json()
 
-    assert CHOICE_NOT_UNDERSTOOD in other_studio["response"]["text"]
+    assert CHOICES_EXPIRED in other_studio["response"]["text"]

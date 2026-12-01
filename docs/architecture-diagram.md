@@ -64,7 +64,7 @@ flowchart TB
         router["conversation_graph/ (LangGraph)<br/>commands → guardrails → pending → classify → step"]
         menu["conversation_graph/<br/>main_menu.py · text_commands.py · intent_rules.py"]
         answers["information/<br/>answers.py · facts.py"]
-        workflows["workflows/<br/>booking · cancellation · credits"]
+        workflows["workflows/<br/>booking · cancellation · credits · payments · leads"]
         builder["response_builder.py<br/>disclosure · STAFF line · handoff text<br/>tappable choices"]
         hours["business_hours.py"]
         search["class_search.py<br/>find requested classes"]

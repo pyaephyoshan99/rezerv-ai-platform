@@ -1,6 +1,7 @@
 # What the WhatsApp AI Needs from the Rezerv MCP Server
 
-For: the Rezerv MCP developer. From: the WhatsApp AI team. Date: 2026-11-27.
+For: the Rezerv MCP developer. From: the WhatsApp AI team. Date: 2026-11-27, updated
+2026-12-01 (new leads).
 
 The WhatsApp AI answers studio **customers** on WhatsApp: it answers questions and books,
 cancels and sells packages for them. It reads and changes Rezerv data only through the
@@ -30,7 +31,9 @@ in the table at the end (section 7). Related: [ai-agent-settings.md](ai-agent-se
   another studio's data.
 - **Customer scoping:** customer calls also name `customer_id` (the gateway has verified
   the customer). The server checks that the customer belongs to that studio, and that a
-  booking or checkout belongs to that customer.
+  booking or checkout belongs to that customer. The lead tools are the exception: an
+  unknown number has no customer id, so they name the sender by the gateway's opaque
+  `external_id` (never a phone number).
 - **The `question` argument:** the UAT tools require it. Is it required for a service
   caller? If so, we will send a short neutral sentence ("customer asks for tomorrow's
   yoga classes"), never the customer's own words.
@@ -61,13 +64,38 @@ Also needed for the AI Agent settings page:
 
 | Need | Why | Proposal |
 |---|---|---|
-| Save a new WhatsApp contact to Leads | "Save new contacts to Leads (source WhatsApp)" | A lead upsert, idempotent by phone within the studio, **or** Rezerv saves the lead itself when the first message arrives. Which one? |
+| Save a new WhatsApp contact to Leads | "Save new contacts to Leads (source WhatsApp)" | Two write tools, as our local mock server has them (below) |
 | Reschedule a booking | "Cancel and reschedule" | `reschedule_booking` moving a booking to another session in one step. Two calls (cancel, then book) can leave the customer without a class, or double-booked |
+
+### New leads: what we call today
+
+An unknown number that wants to book or buy is asked for consent, then their name, then
+their email (optional). Each answer goes straight to Rezerv; the AI stores none of it.
+Our local mock server has these two tools, and the AI already calls them:
+
+| Tool | Arguments | Returns |
+|---|---|---|
+| `create_lead` | `business_id`, `external_id`, `customer_verified` (always false), `consent_at` (ISO date-time with offset, when the person said YES), `interest` (optional, up to 100 characters, for example `book_class: Morning Yoga · Tue 1 Dec 09:00`) | `lead_id`, `status` |
+| `update_lead` | `business_id`, `external_id`, `name` (optional, up to 100), `email` (optional, up to 254) | `lead_id`, `status` |
+
+- `create_lead` should be an **upsert by (`business_id`, `external_id`)**: a retry or a
+  second conversation returns the same lead instead of a new one. That makes it safe
+  without an `idempotency_key`.
+- `update_lead` sends only the fields it has, and fails with a typed error when the lead
+  does not exist.
+- Lead source: WhatsApp (from the channel), set by Rezerv.
+- The studio's privacy notice link comes from the studio profile (`privacy_url`, see
+  [ai-agent-settings.md](ai-agent-settings.md)); the AI shows it under the consent
+  question.
+- **Still open on our side:** Rezerv may prefer creating a customer profile (status
+  lead) and booking a trial for it instead. If so, these two tools change; we will
+  confirm before you build them.
 
 ## 3. Rules for the write tools
 
-`create_booking`, `cancel_booking`, `create_checkout` (and later `reschedule_booking`, the
-lead upsert):
+`create_booking`, `cancel_booking`, `create_checkout` (and later `reschedule_booking`; the
+lead tools above follow the same rules, except that `create_lead` is made safe by the
+upsert instead of a key):
 
 - **Idempotency:** each call carries an `idempotency_key`. The same key with the same input
   returns the first result, and does nothing again. The same key with different input
@@ -124,7 +152,7 @@ Suggested order: **(1)** sign-in and scoping, `get_studio_profile`, and the read
 | 6 | Will you add `check_booking_eligibility`, `create_booking` and `cancel_booking`? Timeline? | |
 | 7 | How should "credits available to book" be worked out? | |
 | 8 | Will you add `create_checkout` and `get_checkout_status`? Which item types (package, trial, membership)? | |
-| 9 | Leads: an MCP lead upsert, or does Rezerv save WhatsApp leads itself? | |
+| 9 | Leads: can you add `create_lead` (upsert by `external_id`) and `update_lead` as in section 2, or will leads be customer profiles with status lead? | |
 | 10 | Will you add `reschedule_booking` (one step)? | |
 | 11 | Idempotency key lifetime, and the full list of error codes for the writes? | |
 | 12 | Will every tool publish an `outputSchema`, and how will schema changes be announced or versioned? | |

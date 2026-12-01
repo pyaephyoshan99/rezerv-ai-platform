@@ -6,7 +6,9 @@ consent (YES/NO) -> create_lead with the consent time and interest -> name -> up
 NO hands off as before and saves nothing. An unknown sender who wants to book first picks
 a class (booking.py), which becomes the lead's interest. A question about an existing
 account (the credit balance, cancelling a booking) goes straight to staff: it is a member
-on another number.
+on another number. An answer to the name or email question that is really a message for
+staff (a complaint, a request for a person, an upset message) is classified first and
+handed off (`stopped_for_staff`), never saved as a name.
 
 Each answer goes straight to the backend. The name and email are never stored here and
 never repeated in a reply (replies are kept for retries); the conversation state only
@@ -24,6 +26,7 @@ from whatsapp_ai.models.business import BusinessOperation
 from whatsapp_ai.models.decisions import Decision, DecisionKind, HandoffStyle
 from whatsapp_ai.models.domain import AttentionReason, ConversationState, Intent, WorkflowState
 from whatsapp_ai.models.studio import AllowedAction, Audience
+from whatsapp_ai.orchestration.class_search import checked_availability
 from whatsapp_ai.orchestration.formatting import format_occurrence, yes_no_choices
 from whatsapp_ai.orchestration.turn_context import TurnContext
 
@@ -146,16 +149,11 @@ async def _interest_text(context: TurnContext, interest: Intent | None) -> str |
     if occurrence_id is None:
         return interest.value
     try:
-        availability = await context.business_tools.check_availability(
-            context.studio_id, occurrence_id
-        )
+        availability = await checked_availability(context, occurrence_id)
     except BusinessToolError:
         logger.warning("lead_class_unavailable")
         return interest.value
-    occurrence = availability.occurrence
-    if occurrence.studio_id != context.studio_id:
-        return interest.value
-    summary = format_occurrence(occurrence, context.language, context.policy.zone)
+    summary = format_occurrence(availability.occurrence, context.language, context.policy.zone)
     return f"{interest.value}: {summary}"[:MAX_INTEREST_LENGTH]
 
 
@@ -168,8 +166,7 @@ async def name_given(context: TurnContext) -> Decision:
     """Lead step 3: save the name and ask for the email; ask again when it is not a name."""
     name = context.text.strip()
     if not is_plausible_name(name):
-        body = localized(Copy.LEAD_NAME_INVALID, context.language)
-        return context.reply(context.state.lead_interest, body, context.state)
+        return ask_name_again(context)
     await context.business_tools.update_lead(
         context.studio_id, context.request.customer.external_id, name=name
     )
@@ -178,6 +175,12 @@ async def name_given(context: TurnContext) -> Decision:
         localized(Copy.LEAD_ASK_EMAIL, context.language),
         _detail_state(context, WorkflowState.AWAITING_LEAD_EMAIL),
     )
+
+
+def ask_name_again(context: TurnContext) -> Decision:
+    """Ask for the name again: the answer was not a name."""
+    body = localized(Copy.LEAD_NAME_INVALID, context.language)
+    return context.reply(context.state.lead_interest, body, context.state)
 
 
 async def email_given(context: TurnContext, skipped: bool) -> Decision:
@@ -222,9 +225,25 @@ def _detail_state(context: TurnContext, workflow_state: WorkflowState) -> Conver
     )
 
 
-def _handoff_done(context: TurnContext, style: HandoffStyle) -> Decision:
-    """Hand off as lead_pending and remember that the lead questions were answered."""
-    handoff = context.handoff(AttentionReason.LEAD_PENDING, context.state.lead_interest, style)
+def stopped_for_staff(
+    context: TurnContext,
+    reason: AttentionReason,
+    intent: Intent | None,
+    style: HandoffStyle = HandoffStyle.STANDARD,
+) -> Decision:
+    """Hand off mid-flow when the answer to the name or email question is a message for staff.
+
+    For example "this is so annoying" instead of a name: nothing is saved from it, and the
+    sender is not asked the lead questions again (the lead already exists).
+    """
+    handoff = context.handoff(reason, intent, style)
     return replace(
         handoff, next_state=handoff.next_state.model_copy(update={"lead_capture_done": True})
+    )
+
+
+def _handoff_done(context: TurnContext, style: HandoffStyle) -> Decision:
+    """Hand off as lead_pending and remember that the lead questions were answered."""
+    return stopped_for_staff(
+        context, AttentionReason.LEAD_PENDING, context.state.lead_interest, style
     )

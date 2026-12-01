@@ -7,7 +7,9 @@ import pytest
 from services.whatsapp_ai.tests.fakes.fake_llm import classification
 from services.whatsapp_ai.tests.support.orchestrator_harness import (
     CHOICE_NOT_UNDERSTOOD,
+    CHOICES_EXPIRED,
     HANDOFF,
+    HANDOFF_WAITING,
     OrchestratorHarness,
     numbered_lines,
 )
@@ -80,13 +82,38 @@ async def test_out_of_range_number_keeps_menu_pending(harness: OrchestratorHarne
     assert response.workflow_state is WorkflowState.AWAITING_MENU_SELECTION
 
 
-async def test_number_without_pending_choice_is_out_of_context(
+async def test_number_without_pending_choice_says_the_list_expired(
     harness: OrchestratorHarness,
 ) -> None:
     response = await harness.send("2")
 
-    assert CHOICE_NOT_UNDERSTOOD in response.response.text
+    assert CHOICES_EXPIRED in response.response.text
     assert harness.llm.calls == []
+
+
+@pytest.mark.parametrize("text", ["2", "1", "No"])
+async def test_old_button_after_handoff_says_the_team_has_the_message(
+    harness: OrchestratorHarness, text: str
+) -> None:
+    await harness.send("STAFF")
+
+    response = await harness.send(text)
+
+    assert HANDOFF_WAITING in response.response.text
+    assert response.attention_reason is None
+    assert response.workflow_state is WorkflowState.HUMAN_HANDOFF
+    assert harness.llm.calls == []
+
+
+async def test_free_text_after_handoff_is_answered_as_usual(
+    harness: OrchestratorHarness,
+) -> None:
+    await harness.send("STAFF")
+    harness.llm.classifications.append(classification("greeting"))
+
+    response = await harness.send("hello again")
+
+    assert response.intents == [Intent.GREETING]
 
 
 async def test_expired_menu_number_gets_fixed_text(harness: OrchestratorHarness) -> None:

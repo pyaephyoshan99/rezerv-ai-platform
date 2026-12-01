@@ -45,6 +45,7 @@ class Copy(StrEnum):
     NO_BUTTON = "no_button"
     CHOICE_NOT_UNDERSTOOD = "choice_not_understood"
     CHOICES_EXPIRED = "choices_expired"
+    HANDOFF_WAITING = "handoff_waiting"
     NO_MATCHING_CLASSES = "no_matching_classes"
     SELECT_CLASS = "select_class"
     CLASS_NOT_BOOKABLE = "class_not_bookable"

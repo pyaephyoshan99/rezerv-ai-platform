@@ -26,6 +26,7 @@ from langsmith import tracing_context
 from rezerv_common.structured_logging import log_fields
 from whatsapp_ai.integrations.business_tools import BusinessToolError
 from whatsapp_ai.llm.classifier import IntentClassifier
+from whatsapp_ai.llm.reply_generator import GroundedReplyGenerator
 from whatsapp_ai.localization.fixed_text_translations import FixedTextTranslations
 from whatsapp_ai.models.business import CheckoutStatus
 from whatsapp_ai.models.decisions import Decision
@@ -90,13 +91,15 @@ class ConversationGraph:
     def __init__(
         self,
         classifier: IntentClassifier,
-        information_answers: InformationAnswers,
+        reply_writer: GroundedReplyGenerator,
         fixed_text: FixedTextTranslations,
     ) -> None:
         self._fixed_text = fixed_text
-        self._reply_writer = information_answers.reply_generator
+        # Set on every turn's context: information answers and workflow explanations
+        # both write through TurnContext.written_reply.
+        self._reply_writer = reply_writer
         self._graph = build_conversation_graph(
-            ConversationNodes(classifier, information_answers, fixed_text)
+            ConversationNodes(classifier, InformationAnswers(), fixed_text)
         )
 
     async def decide(self, context: TurnContext) -> Decision:

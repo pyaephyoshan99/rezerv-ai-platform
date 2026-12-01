@@ -1,9 +1,18 @@
 # Gateway Integration Guide
 
-For the Rezerv messaging gateway (.NET) team. It covers what the gateway must send,
-what it must do with each response, and what this service never does.
+For: the Rezerv messaging gateway (.NET) team. From: the WhatsApp AI team. Updated
+2026-12-01.
 
-## Responsibilities
+The WhatsApp AI answers studio **customers** on WhatsApp. It never talks to Meta and
+never sends a message. The gateway receives each customer message, asks the AI for a
+reply, and decides whether to send it. The AI only **proposes**; the gateway owns
+delivery, message history, who owns the chat (staff or AI) and the final veto.
+
+This guide has two halves: what we need **from** you (sections 1 to 4) and what we
+**give back** (sections 5 to 9), then the questions to agree on (section 10). Exact
+field rules and limits: [api-contract.md](api-contract.md).
+
+## 1. Who does what
 
 | Gateway | AI Orchestrator |
 |---|---|
@@ -15,79 +24,127 @@ what it must do with each response, and what this service never does.
 | Ownership: takeover, pause, staff activity, `state_version` | Reply proposals with metadata |
 | Proposal + outbox in one transaction; final veto; send | **Never** sends messages or stores message text |
 
-## Calling the service
+## 2. What we need from you: one call per customer message
 
-1. **One call per inbound text message**, after it is in the ledger.
-2. **Retries reuse the same `message_id`.** The service deduplicates on
+`POST /api/v1/ai/messages`, once for each inbound **text** message, after it is saved in
+your message ledger. Images, voice notes and stickers get your own fixed reply and are
+never sent to us.
+
+| You send | What it is | Why we need it |
+|---|---|---|
+| `Authorization: Bearer ...` | The shared service token (at least 32 characters), until D-06 picks a mechanism | Only the gateway may call us |
+| `business_id` | The Rezerv business (the studio) the WhatsApp number belongs to | Every answer and tool call is scoped to this studio |
+| `channel` | `whatsapp` (later `facebook_messenger`, `instagram_messenger`, `web_chat`) | Wording and limits per channel |
+| `conversation_id` | Your opaque id for the chat (never a phone number) | Our short-lived workflow state is kept per conversation |
+| `message_id` | WhatsApp's own message id (`wamid...`) | Deduplication: a retry with the same id gets the same answer |
+| `received_at` | When the customer sent it, with a time-zone offset | "Tomorrow", opening hours, the staff backup timer |
+| `correlation_id` | Your request id, also in `X-Correlation-ID` | We log it on every line, so we can trace one message together |
+| `customer.external_id` | Your opaque id for the sender (never a phone number) | Names an unknown sender when we save a lead |
+| `customer.customer_verified` + `rezerv_customer_id` | Whether you matched the number to a Rezerv customer, and which one | Only verified customers can book, cancel, see credits or pay |
+| `message.text` | The customer's text, 1 to 4,096 characters | The message we answer |
+| `recent_messages` | Up to 10 **delivered** messages before this one, oldest first: customer, AI and staff, including replies staff send from the WhatsApp Business app (coexistence echoes) | Context ("and on Saturday?"), and whether the AI disclosure was already shown. A vetoed AI reply was never delivered, so it must not appear. Send an empty list only for a genuinely new conversation |
+| `policy_context` | Your ownership snapshot at the time of the call: `ai_allowed`, `human_takeover`, `ai_paused`, `pause_until`, `staff_active`, `business_hours_state`, `state_version`, `studio_policy_version` | We stay silent whenever staff own the chat (section 6) |
+
+## 3. What we need from you: rules on your side
+
+1. **Retries keep the same `message_id`.** We deduplicate on
    `(business_id, channel, message_id)`:
-   - completed duplicate → the identical stored response;
-   - duplicate still processing → `no_action` with `duplicate_in_progress`;
-   - the same `message_id` in a **different** conversation → `409 message_id_conflict`.
-     The stored answer of the other conversation is never returned. Do not retry.
-
-   A conversation sending messages too fast, or a studio over its daily LLM budget, also
-   gets `no_action` (`rate_limited`, `llm_budget_exceeded`). Do not retry these: the
-   message was handled, the AI just stays silent.
-3. **Messages in one conversation are processed in order** across replicas. A second
-   message arriving while the first is processing waits up to
+   - a completed duplicate gets the identical stored response;
+   - a duplicate still being processed gets `no_action` (`duplicate_in_progress`);
+   - the same `message_id` in a **different** conversation gets
+     `409 message_id_conflict`. That is a gateway bug: do not retry.
+2. **One conversation's messages are answered in order**, across replicas. A second
+   message arriving while the first is being answered waits up to
    `CONVERSATION_LOCK_TIMEOUT_SECONDS`, then gets `503 conversation_busy` with
-   `Retry-After`. Retry it.
-4. **`recent_messages`** holds up to 10 messages that were actually **delivered**,
-   oldest first, excluding the current message. Include staff messages, including
-   coexistence echoes. The AI decides whether to show the disclosure from this history,
-   so a vetoed (never delivered) AI reply must not appear in it. Send an empty list only
-   for a genuinely new conversation.
-5. **`policy_context`** is the gateway's ownership snapshot at the time of the call.
-6. **Rate limiting belongs to the gateway (or ingress) first.** Limit per phone number
-   and studio before calling the service (proposed: 5 LLM-backed messages a minute, 30
-   an hour), and per credential and source in general, answering `429` with
-   `Retry-After`. The service only adds a second line of defense: at most
-   `MAX_CONCURRENT_REQUESTS` requests at once (`503 service_busy`), 10 LLM messages a
-   minute and 60 an hour per conversation, and a daily LLM budget per studio.
+   `Retry-After`. Retry it with the same `message_id`.
+3. **`state_version` goes up on every ownership change**: takeover, pause, hand-back to
+   the AI, staff activity. It must never go down. We drop a pending menu or YES/NO when
+   it rises, so an old "YES" can never book after staff stepped in (D-09).
+4. **Rate limits start at the gateway.** Limit per phone number and studio before
+   calling us (proposal: 5 AI messages a minute, 30 an hour), and per credential and
+   source in general, answering `429` with `Retry-After` yourselves. We are only the
+   second line of defense: at most `MAX_CONCURRENT_REQUESTS` at once
+   (`503 service_busy`), 10 AI messages a minute and 60 an hour per conversation, and a
+   daily AI budget per studio.
+5. **A tap on a list or button comes back as a normal text message** whose text is the
+   option's id (`"1"`, `"2"`), with the tap's own `message_id`. Store it in the history
+   as the customer's message (section 5, "Tappable choices").
+6. **Staff backup time** (`staff_backup_minutes`, from the AI Agent settings page):
+   while the team covers chats, hold each customer message. If no staff reply arrives in
+   time, send it to us once, unchanged (same `message_id`, original `received_at`). If
+   staff reply first, never send it.
+7. **The AI goes quiet after a staff reply** (`staff_quiet_hours`): on every staff
+   reply, from the Rezerv Inbox and from the Business app, set `pause_until` to the
+   reply time plus that many hours.
+8. **Unknown numbers:** for a sender you cannot match, send `customer_verified: false`
+   and no `rezerv_customer_id`. The AI may then save them as a lead (section 7). The AI
+   never sees the phone number, so Rezerv or the gateway attaches it to the lead by
+   `external_id`.
 
-## Handling the response
+Rules 6 and 7 are from [ai-agent-settings.md](ai-agent-settings.md) section 2.
+
+## 4. What we never do
+
+- Send a message, or talk to Meta.
+- Store message text: we keep only the workflow step (for example "waiting for YES"),
+  and the stored reply for a retried `message_id`, for 7 days.
+- Store a name, email or phone number. Lead answers go straight to Rezerv.
+- Answer when staff own the chat. Every such call gets `no_action`.
+- Promise exactly-once delivery. Your outbox and final veto make sending safe.
+
+## 5. What we give back: the response
+
+Always `200` with one JSON body, unless the request itself is wrong (section 8).
+
+| We return | What it means | What you do with it |
+|---|---|---|
+| `response.type` | `text` (a reply to send) or `no_action` (stay silent) | `no_action`: send nothing |
+| `response.text` | The complete reply, ready to send. It already has the AI disclosure when needed and always ends with the STAFF line | Send it **unchanged**. Never add or cut text |
+| `response.choices` (optional) | The same question as a WhatsApp list or reply buttons (below) | Send as an interactive message; if that fails, send `response.text` |
+| `needs_attention`, `requires_human`, `attention_reason` | The chat needs a person, and why: `human_requested`, `complaint`, `refund_request`, `membership_freeze`, `payment_problem`, `medical_question`, `negative_sentiment`, `suspected_prompt_injection`, `unsupported_request`, `tool_failure`, `lead_pending` | Put the chat in the Need Attention queue with the reason, and give it to staff (`human_takeover`). The text still goes to the customer ("our team will reply") |
+| `suppression_reason` | Why we stayed silent (section 6) | Log it. Do not retry |
+| `state_version` | The version our decision saw | Drop the reply if ownership changed since (your final veto) |
+| `intents` | Every intent we found, the one we acted on first (`["book_class", "pricing"]`), `[]` for commands and menus | Analytics and the inbox label. **A list since 2026-11-20** (was `intent`) |
+| `language` | The customer's language (`en`, `th`, `zh`...) | Inbox display, staff replies in the same language |
+| `workflow_state` | Where the chat is: `idle`, `awaiting_booking_confirmation`, `awaiting_lead_name`... | Display only; we keep the real state |
+| `ai_generated`, `disclosure_required`, `marker_preference` | Whether the AI wrote it, whether it carries the AI disclosure, and the studio's AI marker | Mark AI messages in the inbox |
+| `llm_usage` (optional) | Tokens and estimated cost for this message, or null when no AI call was made | Store next to a credit charge, once per `message_id`. For monitoring, not billing |
+
+### What you do with a `text` reply
 
 ```
-response.type == "no_action"  -> send nothing (suppression_reason says why)
-response.type == "text"       -> store proposal + outbox job in one transaction
-                                 outbox worker: wait staff-priority window,
-                                 re-check ownership and state_version,
-                                 drop if changed, else send response.text as is
-needs_attention == true       -> put the conversation in the Need Attention queue
-                                 with attention_reason
+store the proposal and an outbox job in one transaction
+outbox worker: wait the staff-priority window
+               re-check ownership and state_version
+               changed -> drop it; else send response.text (or choices) as is
+needs_attention -> Need Attention queue with attention_reason
 ```
 
-- Send `response.text` unchanged. It already contains the disclosure, when required,
-  and the STAFF instruction.
-- `marker_preference` is the studio's AI marker for gateway-side rendering.
-- `llm_usage` is optional token usage for this message, or null. It can be stored next
-  to a credit charge; keyed by `message_id`, it never needs to be counted twice.
-- The service never promises exactly-once delivery. The outbox and the final veto make
-  delivery safe.
+### Tappable choices
 
-### Tappable choices (optional)
+When `response.choices` is set, send it as a WhatsApp **interactive** message instead of
+plain text (allowed without a template inside the 24-hour customer-service window):
 
-When `response.choices` is set, send it as a WhatsApp **interactive** message instead
-of plain text (allowed without a template inside the 24-hour customer-service window):
-
-- `style: "list"` -> an interactive list: body `choices.text`, button `button_label`,
-  one section with one row per option (`id`, `title`, `description`).
-- `style: "buttons"` -> interactive reply buttons: body `choices.text`, one button per
-  option (`id`, `title`).
-- Use `choices.text`, not `response.text`: it leaves out the numbered options, which
-  the list or buttons already show.
-- When the customer taps, WhatsApp's webhook carries `interactive.list_reply.id` or
-  `interactive.button_reply.id`. Forward it to the AI as an ordinary text message whose
-  `message.text` is that id (for example `"1"`), with the tap's own WhatsApp message id
-  as `message_id`, and store it in the history as the customer's message.
+- `style: "list"`: an interactive list with body `choices.text`, button
+  `button_label`, and one section with one row per option (`id`, `title`,
+  `description`), up to 10 rows.
+- `style: "buttons"`: reply buttons with body `choices.text` and one button per option
+  (`id`, `title`), up to 3. YES/NO is two buttons, ids `1` and `2`.
+- Use `choices.text`, not `response.text`: it leaves out the numbered options, which the
+  list or buttons already show.
+- When the customer taps, the webhook carries `interactive.list_reply.id` or
+  `interactive.button_reply.id`. Forward it as an ordinary text message whose
+  `message.text` is that id (rule 5 in section 3).
 - Without `choices`, or if the interactive send fails, send `response.text` as plain
   text: it lists the options as numbers.
+- A tap on an old list or button, after the question closed, gets a fixed reply ("that
+  list has expired", or after a handoff "our team has your message"), never a guess.
 
-Details and limits: [api-contract.md](api-contract.md), "Response (tappable choices)".
+Limits: [api-contract.md](api-contract.md), "Response (tappable choices)".
 
-## Ownership rules the service applies (FR-20)
+## 6. When the AI stays silent
 
-Evaluated in this order. The first match returns `no_action`:
+Checked in this order; the first match returns `no_action`:
 
 | Condition | suppression_reason |
 |---|---|
@@ -99,14 +156,64 @@ Evaluated in this order. The first match returns `no_action`:
 | `ai_mode == off_hours` and studio open (or `business_hours_state == "open"`) | `staff_hours` |
 | `ai_mode == off_hours_and_idle`, studio open and `staff_active` | `staff_active` |
 
-## Customer commands
+Also silent, without raising `needs_attention`: a duplicate still being processed
+(`duplicate_in_progress`), a conversation sending too fast (`rate_limited`), and a studio
+over its daily AI budget (`llm_budget_exceeded`). The message was handled; do not retry.
+
+## 7. What we give back: new leads
+
+When an unknown number wants to book, buy or join, the AI (if the studio turned it on)
+asks: consent (YES/NO, with the studio's privacy link), then the name, then the email
+(optional). Each answer goes straight to Rezerv through the MCP server; you see only the
+messages. At the end you get a normal handoff: `needs_attention: true`,
+`attention_reason: "lead_pending"`, so staff see the new lead in the queue. If the
+person says NO, or sends a complaint instead of a name, it is a handoff the same way and
+nothing more is saved.
+
+## 8. What we give back: errors
+
+Every error has one shape: `{ "error": { "code": "...", "message": "..." } }`.
+
+| HTTP | code | You do |
+|---|---|---|
+| 401 | `unauthorized` | Fix the token; do not retry as is |
+| 403 | `studio_not_authorized` | The studio has no AI set up; route to staff |
+| 409 | `studio_policy_mismatch` | Refresh `studio_policy_version`, then retry |
+| 409 | `message_id_conflict` | The same `message_id` in another chat: a gateway bug. Do not retry |
+| 413 | `request_too_large` | Trim `recent_messages` |
+| 422 | `unsupported_input`, `validation_error` | Fix the payload; non-text should never reach us |
+| other 4xx | `bad_request` | Fix the request; do not retry as is |
+| 503 | `conversation_busy` | Retry after `Retry-After`, same `message_id` |
+| 503 | `not_ready`, `service_busy` | Retry with backoff |
+| 503 | `authentication_not_configured` | Our service is misconfigured; alert |
+| 500 | `internal_error` | Retry with the same `message_id` |
+
+If the AI model or the MCP server fails, we do **not** return an error: you get `200`
+with a handoff and `attention_reason: "tool_failure"`, so the customer is never left
+without an answer.
+
+## 9. Customer commands
 
 Customers can always type **STAFF** to be handed to the team, or **MENU** for a numbered
 list of what the AI can do. Numbered replies and YES/NO are accepted only while a menu
-or confirmation is pending (menus 15 minutes, workflow choices 10 minutes).
+or confirmation is open (menus 15 minutes, workflow choices 10 minutes).
 
-## Open items for the gateway team
+## 10. Questions
 
-See [decisions-and-open-questions.md](decisions-and-open-questions.md): D-06 (auth mechanism), D-07
-(verification procedure), D-08 (`recent_messages` delivery), D-09 (`state_version`
-rules) and D-15 (staff-priority wait and final veto).
+| # | Question | Answer |
+|---|---|---|
+| 1 | Gateway-to-AI sign-in: is the shared bearer token OK for now, or mTLS, JWT or service mesh (D-06)? | |
+| 2 | How do you decide `customer_verified` and find the `rezerv_customer_id`? Can it change mid-chat (D-07)? | |
+| 3 | Can you send the last 10 **delivered** messages, including Business-app staff replies? What does "delivered" mean, and how do you show non-text messages (D-08)? | |
+| 4 | Our planned member reminders are WhatsApp templates. Will a delivered reminder appear in `recent_messages`, and with which role, so the AI understands a reply like "yes, book me"? | |
+| 5 | Which events raise `state_version`, including hand-back? What do `staff_active` and `business_hours_state` mean exactly (D-09)? | |
+| 6 | How long is the staff-priority wait, and does the outbox re-check ownership before every send (D-15)? | |
+| 7 | Staff backup and quiet time (section 3, rules 6 and 7): can you run the hold timer and set `pause_until` after each staff reply? Timed pause, or a per-chat switch? | |
+| 8 | Will you send `response.choices` as lists and buttons, and return a tap as the option id? | |
+| 9 | Are the `llm_usage` field names OK for you to store? | |
+| 10 | Rate limits per phone number and studio at the gateway: OK with 5 a minute and 30 an hour? | |
+| 11 | For a lead, who attaches the phone number to the lead, Rezerv or the gateway, by `external_id`? | |
+| 12 | Deleting a chat's AI state on request: is an operator command inside our container enough, or do you need to trigger it (D-17)? | |
+| 13 | When can we test end to end on staging with a test WhatsApp number? | |
+
+D-06 to D-17 are in [decisions-and-open-questions.md](decisions-and-open-questions.md).

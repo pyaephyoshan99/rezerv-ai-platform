@@ -26,6 +26,9 @@ database directly. For the full picture in plain language, read
   class credits, step by step with numbered menus and YES/NO confirmations. Each choice
   also comes as `response.choices`, which the gateway can send as a tappable WhatsApp
   list or reply buttons ([docs/gateway-integration.md](docs/gateway-integration.md)).
+- Turns unknown numbers into leads, when the studio allows it: after browsing classes,
+  the person is asked for consent, then their name and email, which go straight to
+  Rezerv (`create_lead`, `update_lead`; never stored by the AI), and staff take over.
 - Hands the conversation to staff (Need Attention) for complaints, refunds, medical
   questions, negative sentiment, suspected prompt injection, or anything it cannot
   handle safely.
@@ -80,6 +83,8 @@ docker compose down                         # stop; add -v to also delete the da
 ```bash
 uv sync --all-groups
 # In services/whatsapp_ai/.env: DATABASE_URL=sqlite:///./dev.db  (SQLite is for local use only)
+# and either set MCP_URL to a running MCP server, or empty STUDIO_CONFIG_SOURCE=
+# (the copied .env.example has STUDIO_CONFIG_SOURCE=mcp, which needs MCP_URL to start)
 uv run uvicorn whatsapp_ai.main:create_app --factory --reload --port 8001 --no-server-header   # http://localhost:8001
 ```
 
@@ -180,9 +185,9 @@ uv run pytest services/whatsapp_ai/tests/test_orchestration_commands.py services
 PostgreSQL store tests run when `TEST_DATABASE_URL` is set:
 
 ```bash
-docker run -d --rm --name orch-pg -p 55432:5432 -e POSTGRES_USER=orchestrator \
+docker run -d --rm --name orch-pg -p 55433:5432 -e POSTGRES_USER=orchestrator \
   -e POSTGRES_PASSWORD=orchestrator -e POSTGRES_DB=orchestrator_test postgres:16-alpine
-TEST_DATABASE_URL=postgresql://orchestrator:orchestrator@localhost:55432/orchestrator_test uv run pytest
+TEST_DATABASE_URL=postgresql://orchestrator:orchestrator@localhost:55433/orchestrator_test uv run pytest
 ```
 
 Opt-in live suites (never in CI):
@@ -311,7 +316,7 @@ cleanup job after a day; reviewed ones are kept.
 |---|---|
 | [docs/system-overview.txt](docs/system-overview.txt) | Everyone: what the whole system does, in plain language |
 | [docs/api-contract.md](docs/api-contract.md) | Callers: request, response and error contract |
-| [docs/gateway-integration.md](docs/gateway-integration.md) | The gateway team: how to call it and handle responses |
+| [docs/gateway-integration.md](docs/gateway-integration.md) | The gateway team: what to send, what comes back, and the open questions |
 | [docs/architecture-diagram.md](docs/architecture-diagram.md) | Everyone: diagrams of the system as built (Mermaid; renders on GitHub and in VS Code) |
 | [docs/conversation-graph.md](docs/conversation-graph.md) | Developers: the conversation graph, step by step (generated from the code) |
 | [docs/database-tables.txt](docs/database-tables.txt) | Developers: every table and column the service stores |
@@ -398,6 +403,7 @@ Follow one customer message through the code, in this order:
    steps of one turn (commands, guardrails, pending reply, classify, answer or workflow).
 5. `services/whatsapp_ai/src/whatsapp_ai/orchestration/conversation_graph/intent_rules.py`: which intents go to staff,
    are answered, or start a flow. Then `information/` (answers and facts) for
-   questions, and `workflows/` for booking, cancellation and credits.
+   questions, and `workflows/` for booking, cancellation, credits, payments and new
+   leads.
 6. `services/whatsapp_ai/src/whatsapp_ai/orchestration/response_builder.py`: the text the customer finally gets.
 7. `services/whatsapp_ai/src/whatsapp_ai/storage/`: what is saved (see `docs/database-tables.txt`).

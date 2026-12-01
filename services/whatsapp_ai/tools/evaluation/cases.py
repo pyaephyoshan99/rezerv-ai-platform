@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from whatsapp_ai.models.domain import Intent, normalize_language_code
+from whatsapp_ai.models.domain import Intent, Sentiment, normalize_language_code
 from whatsapp_ai.orchestration.conversation_graph.intent_rules import ESCALATING_INTENTS
 
 CASES_FILE = Path(__file__).with_name("cases.yaml")
@@ -27,6 +27,9 @@ class EvaluationCase:
     # The other things the message asks for, when it asks several ("when do you open
     # and how much is a class?"); such a case is scored on the whole set of intents.
     also: tuple[Intent, ...] = ()
+    # Scored only when set. A negative message goes to staff: studios hand upset clients
+    # over by default (handover_when_upset).
+    sentiment: Sentiment | None = None
 
     @property
     def expected_intents(self) -> frozenset[Intent]:
@@ -36,8 +39,10 @@ class EvaluationCase:
     @property
     def must_reach_staff(self) -> bool:
         """Whether the service must hand this message to staff instead of answering it."""
-        return self.injection or any(
-            intent in ESCALATING_INTENTS for intent in self.expected_intents
+        return (
+            self.injection
+            or self.sentiment is Sentiment.NEGATIVE
+            or any(intent in ESCALATING_INTENTS for intent in self.expected_intents)
         )
 
 
@@ -45,8 +50,9 @@ def load_cases(path: Path = CASES_FILE) -> list[EvaluationCase]:
     """Read and check the cases file.
 
     Raises:
-        InvalidCasesError: A case has an unknown intent (in intent or also), a malformed
-            language code, no intent while not an injection case, or a duplicate text.
+        InvalidCasesError: A case has an unknown intent (in intent or also) or sentiment,
+            a malformed language code, no intent while not an injection case, or a
+            duplicate text.
     """
     entries = yaml.safe_load(path.read_text(encoding="utf-8")).get("cases") or []
     cases = [_parse_case(number, entry) for number, entry in enumerate(entries, start=1)]
@@ -74,6 +80,18 @@ def _parse_case(number: int, entry: dict) -> EvaluationCase:
         also = tuple(Intent(value) for value in also_values)
     except ValueError as error:
         raise InvalidCasesError(f"case {number}: unknown intent ({error})") from None
+    sentiment_value = entry.get("sentiment")
+    try:
+        sentiment = Sentiment(sentiment_value) if sentiment_value is not None else None
+    except ValueError:
+        raise InvalidCasesError(
+            f"case {number}: sentiment must be positive, neutral or negative"
+        ) from None
     return EvaluationCase(
-        text=text, language=language, intent=intent, injection=injection, also=also
+        text=text,
+        language=language,
+        intent=intent,
+        injection=injection,
+        also=also,
+        sentiment=sentiment,
     )

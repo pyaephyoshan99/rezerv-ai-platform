@@ -12,7 +12,6 @@ from pathlib import Path
 from services.whatsapp_ai.tests.fakes.fake_llm import FakeLLMClient
 from services.whatsapp_ai.tests.fakes.fake_translation_store import FakeTranslationStore
 from whatsapp_ai.llm.classifier import IntentClassifier
-from whatsapp_ai.llm.reply_generator import GroundedReplyGenerator
 from whatsapp_ai.localization.copy_translator import CopyTranslator
 from whatsapp_ai.localization.fixed_text_translations import FixedTextTranslations
 from whatsapp_ai.orchestration.conversation_graph.graph import build_conversation_graph
@@ -41,7 +40,7 @@ def render_conversation_graph_mermaid() -> str:
     llm = FakeLLMClient()
     nodes = ConversationNodes(
         IntentClassifier(llm),
-        InformationAnswers(GroundedReplyGenerator(llm)),
+        InformationAnswers(),
         FixedTextTranslations(CopyTranslator(llm), FakeTranslationStore()),
     )
     return build_conversation_graph(nodes).get_graph().draw_mermaid()

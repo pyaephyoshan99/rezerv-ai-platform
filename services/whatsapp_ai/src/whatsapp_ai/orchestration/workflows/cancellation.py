@@ -83,7 +83,7 @@ async def start_cancellation(context: TurnContext, details: ExtractedDetails) ->
             else no_match_fact(details, "booking")
         )
         facts = [reason, TrustedFact("listed", _BOOKINGS_LISTED_FACT)]
-        heading = await context.written_reply(INTENT, facts) or heading
+        heading = await context.written_reply((INTENT,), facts) or heading
     offered = (matching or cancellable)[:MAX_OFFERED_CHOICES]
 
     zone = context.policy.zone
@@ -111,7 +111,7 @@ async def _not_cancellable_reply(context: TurnContext, booking: CustomerBooking)
         TrustedFact("booking", summary),
         TrustedFact("not_cancellable", _NOT_CANCELLABLE_FACT),
     ]
-    if written := await context.written_reply(INTENT, facts):
+    if written := await context.written_reply((INTENT,), facts):
         return context.reply(INTENT, written)
     return context.handoff(AttentionReason.UNSUPPORTED_REQUEST, INTENT)
 

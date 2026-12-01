@@ -27,11 +27,18 @@ from whatsapp_ai.language.detection import resolve_language
 from whatsapp_ai.llm.classifier import IntentClassifier
 from whatsapp_ai.localization.customer_copy import Copy, localized
 from whatsapp_ai.localization.fixed_text_translations import FixedTextTranslations
-from whatsapp_ai.models.classification import ExtractedDetails
+from whatsapp_ai.models.classification import ClassificationResult, ExtractedDetails
 from whatsapp_ai.models.decisions import Decision, DecisionKind, HandoffStyle
-from whatsapp_ai.models.domain import CONFIRMATION_STATES, AttentionReason, Intent
+from whatsapp_ai.models.domain import (
+    CONFIRMATION_STATES,
+    AttentionReason,
+    Intent,
+    Sentiment,
+    WorkflowState,
+)
 from whatsapp_ai.orchestration.conversation_graph.intent_rules import (
     ESCALATING_INTENTS,
+    answer_escalation_reason,
     escalation_reason,
     first_escalating_intent,
     information_intents,
@@ -366,13 +373,47 @@ class ConversationNodes:
         return decided(leads.consent_refused(state["context"]))
 
     async def lead_name(self, state: TurnState) -> TurnUpdate:
-        """Lead step 3: save the name and decide the email question."""
-        return decided(await leads.name_given(state["context"]))
+        """Lead step 3: save the name and decide the email question.
+
+        A message for staff instead of a name ("this is so annoying") is handed off and
+        never saved as the name. When the studio does not hand upset clients over, a
+        negative answer is asked again instead: it is not a name either.
+        """
+        context = state["context"]
+        classification = await self._classify_lead_answer(context)
+        if handoff := _lead_answer_handoff(context, classification):
+            return decided(handoff)
+        if classification is not None and classification.sentiment is Sentiment.NEGATIVE:
+            return decided(leads.ask_name_again(context))
+        return decided(await leads.name_given(context))
 
     async def lead_email(self, state: TurnState) -> TurnUpdate:
-        """Lead step 4: save the email (or skip it) and decide the handoff with the lead."""
+        """Lead step 4: save the email (or skip it) and decide the handoff with the lead.
+
+        Text that is neither an email address nor SKIP is handed off when it is a message
+        for staff, instead of asking for the email again.
+        """
         context = state["context"]
-        return decided(await leads.email_given(context, skipped=is_skip(context.text)))
+        skipped = is_skip(context.text)
+        if not skipped and not leads.is_plausible_email(context.text.strip()):
+            classification = await self._classify_lead_answer(context)
+            if handoff := _lead_answer_handoff(context, classification):
+                return decided(handoff)
+        return decided(await leads.email_given(context, skipped=skipped))
+
+    async def _classify_lead_answer(self, context: TurnContext) -> ClassificationResult | None:
+        """Classify the answer to a lead question, or None when an LLM limit is reached.
+
+        The reply language is kept: a name says nothing about the language.
+        """
+        if context.llm_limit is not None:
+            return None
+        return await self._classifier.classify(
+            context.text,
+            context.request.recent_messages,
+            context.state.language,
+            context.studio_local_now,
+        )
 
 
 # --- pending_reply cases ---------------------------------------------------------------
@@ -410,17 +451,44 @@ def _answer_to_pending_choices(context: TurnContext) -> TurnUpdate | None:
 def _number_or_yes_with_nothing_pending(context: TurnContext) -> TurnUpdate | None:
     """Nothing is pending: answer a number or YES/NO with fixed text, never a guess.
 
-    After the list or confirmation expired the customer is told so; a number with nothing
-    ever offered is "not understood". Returns None for any other text.
+    Usually a tap on an old list or button. Right after a handoff the customer is told
+    the team has their message (and the chat stays handed off); otherwise that the list
+    has expired, for any number and for a YES/NO whose question expired. Returns None
+    for any other text.
     """
     conversation = context.state
     number = parse_menu_number(context.text)
-    expired_choice = number is not None and bool(conversation.offered_choices)
     is_confirmation = _confirmation_in(context) is not None
+    if conversation.workflow_state is WorkflowState.HUMAN_HANDOFF and (
+        number is not None or is_confirmation
+    ):
+        body = localized(Copy.HANDOFF_WAITING, context.language)
+        return decided(context.reply(None, body, conversation))
     expired_confirmation = is_confirmation and conversation.choices_have_expired(context.now)
-    if expired_choice or expired_confirmation:
+    if number is not None or expired_confirmation:
         return decided(context.reply(None, localized(Copy.CHOICES_EXPIRED, context.language)))
-    if number is not None:
-        body = localized(Copy.CHOICE_NOT_UNDERSTOOD, context.language)
-        return decided(context.reply(None, body))
     return None
+
+
+def _lead_answer_handoff(
+    context: TurnContext, classification: ClassificationResult | None
+) -> Decision | None:
+    """A handoff when the answer to a lead question is a message for staff, else None.
+
+    The answer was classified like any message: suspected prompt injection, a request for
+    a person, another always-staff topic or negative sentiment (when the studio hands
+    upset clients over) stops the flow. Without a classification (an LLM limit, or a
+    failed call) the answer is used as before.
+    """
+    if classification is None:
+        return None
+    if classification.suspected_prompt_injection:
+        logger.warning("prompt_injection_suspected", extra=log_fields(pattern="model"))
+        return leads.stopped_for_staff(
+            context, AttentionReason.SUSPECTED_PROMPT_INJECTION, None, style=HandoffStyle.NEUTRAL
+        )
+    reason = answer_escalation_reason(classification, context.policy.handover_when_upset)
+    if reason is None:
+        return None
+    logger.info("lead_answer_handed_off", extra=log_fields(reason=reason.value))
+    return leads.stopped_for_staff(context, reason, first_escalating_intent(classification.intents))

@@ -28,7 +28,6 @@ from whatsapp_ai.localization.copy_translator import CopyTranslator
 from whatsapp_ai.localization.fixed_text_translations import FixedTextTranslations
 from whatsapp_ai.models.business import BusinessOperation
 from whatsapp_ai.orchestration.conversation_graph import ConversationGraph
-from whatsapp_ai.orchestration.information.answers import InformationAnswers
 from whatsapp_ai.orchestration.llm_limits import LlmLimits
 from whatsapp_ai.orchestration.orchestrator import Orchestrator, OrchestratorSettings
 from whatsapp_ai.orchestration.turn_context import FeatureFlags
@@ -222,7 +221,7 @@ def build_orchestrator(settings: Settings, wired: ServiceDependencies) -> Orches
     )
     conversation_graph = ConversationGraph(
         IntentClassifier(wired.llm_client),
-        InformationAnswers(GroundedReplyGenerator(wired.llm_client)),
+        GroundedReplyGenerator(wired.llm_client),
         FixedTextTranslations(CopyTranslator(wired.llm_client), wired.store),
     )
     return Orchestrator(

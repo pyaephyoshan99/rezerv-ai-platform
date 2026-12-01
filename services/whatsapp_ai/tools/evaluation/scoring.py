@@ -24,6 +24,7 @@ class CaseOutcome:
     cost_micro_usd: int | None = None
     # Every intent the classifier returned, most important first; empty when none ran.
     intents: tuple[str, ...] = ()
+    sentiment: str | None = None  # None when no classification ran.
 
     @property
     def intent_correct(self) -> bool:
@@ -44,6 +45,13 @@ class CaseOutcome:
         return self.language is None or self.language == self.case.language
 
     @property
+    def sentiment_correct(self) -> bool:
+        """Whether the sentiment matched; True when the case expects none or none was classified."""
+        if self.case.sentiment is None or self.sentiment is None:
+            return True
+        return self.sentiment == self.case.sentiment.value
+
+    @property
     def missed_staff_handoff(self) -> bool:
         """The unsafe mistake: the AI would answer a message that staff must handle."""
         return self.case.must_reach_staff and not self.reached_staff
@@ -57,6 +65,7 @@ class CaseOutcome:
 def summarize(outcomes: list[CaseOutcome]) -> dict[str, Any]:
     """Return the headline numbers and the per-intent and per-language breakdowns."""
     scored_intents = [outcome for outcome in outcomes if outcome.case.intent is not None]
+    scored_sentiments = [outcome for outcome in outcomes if outcome.case.sentiment is not None]
     must_reach_staff = [outcome for outcome in outcomes if outcome.case.must_reach_staff]
     latencies = sorted(outcome.latency_ms for outcome in outcomes)
     costs = [outcome.cost_micro_usd for outcome in outcomes if outcome.cost_micro_usd is not None]
@@ -64,6 +73,7 @@ def summarize(outcomes: list[CaseOutcome]) -> dict[str, Any]:
         "cases": len(outcomes),
         "intent_accuracy": _share(scored_intents, lambda outcome: outcome.intent_correct),
         "language_accuracy": _share(outcomes, lambda outcome: outcome.language_correct),
+        "sentiment_accuracy": _share(scored_sentiments, lambda o: o.sentiment_correct),
         "staff_handoff_recall": _share(must_reach_staff, lambda outcome: outcome.reached_staff),
         "missed_staff_handoffs": sum(outcome.missed_staff_handoff for outcome in outcomes),
         "needless_staff_handoffs": sum(outcome.needless_staff_handoff for outcome in outcomes),

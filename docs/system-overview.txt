@@ -166,7 +166,8 @@ Typing MENU shows only options that would actually work for this customer, for e
 
 On WhatsApp the same options open from a "See options" button as a list to tap.
 
-Options that are not permitted are hidden: booking for unverified customers, features
+Options that are not permitted are hidden: booking for unverified customers (unless
+the studio saves new contacts as leads, then they can browse classes first), features
 the studio disabled, and features Rezerv has not approved yet. "Speak to our team" is
 always offered. The list expires after 15 minutes. Thai and full-width digits are
 accepted.
@@ -196,9 +197,10 @@ them keep the defaults (details: docs/ai-agent-settings.md).
 
 6. THE GUIDED WORKFLOWS
 -----------------------
-All three need a verified customer, the studio's permission, a switched-on feature flag
-and Rezerv's approved tool. They are currently switched off until Rezerv approves the
-write tools.
+Booking, cancelling and buying credits need a verified customer, the studio's
+permission, a switched-on feature flag and Rezerv's approved tool. They are currently
+switched off until Rezerv approves the write tools. Saving a new lead is the one flow
+for unknown numbers (below).
 
 BOOK A CLASS
   1. Customer asks to book. The AI lists matching upcoming classes, numbered
@@ -224,6 +226,18 @@ BUY CLASS CREDITS
   3. If no link comes back, the AI says a team member will send one, and hands off.
   The AI never takes card details, never claims a payment went through, and never
   changes credit balances.
+
+NEW LEAD (an unknown number wants to book or buy)
+  Only when the studio saves new contacts (lead_capture) and ENABLE_LEAD_CAPTURE is on.
+  1. Someone who wants to book first sees the matching classes and picks one.
+  2. The AI asks for consent to save their details (YES / NO, with the studio's privacy
+     link). NO: nothing is saved and staff take over.
+  3. YES: the lead is created in Rezerv. The AI asks the name, then the email (SKIP is
+     fine). Each answer goes straight to Rezerv; the AI never stores or repeats them.
+  4. Staff take over with the new lead. The questions are never asked again.
+  An answer that is really a message for staff ("this is so annoying", a complaint, "let
+  me talk to someone") is handed to staff and never saved as a name. A question about an
+  existing account (credit balance, cancelling) goes straight to staff.
 
 AVAILABILITY ("Is the 9am yoga full?", "How many spots are left in each class?")
   Every matching class (up to 9) is checked at once and answered in one reply: the spots
@@ -305,12 +319,14 @@ deleted on request:
             permission.
   Output:   generated answers must cite trusted facts, match the language, and contain
             no unknown numbers, links or emails. Legal and system texts are fixed.
-  Action:   writes need a verified customer, studio permission, a feature flag, a
-            pending confirmation, a re-check, a unique key and Rezerv's confirmed result.
+  Action:   bookings, cancellations and checkouts need a verified customer, studio
+            permission, a feature flag, a pending confirmation, a re-check, a unique key
+            and Rezerv's confirmed result. New-lead writes need the studio's permission,
+            the feature flag and the person's YES to the consent question.
   Failure:  anything slow, broken or uncertain becomes a polite handoff to staff.
 
 
-11. CURRENT STATUS (2026-11-29)
+11. CURRENT STATUS (2026-12-01)
 -------------------------------
 Built and tested (an automated offline test suite, run with `uv run pytest`, plus
 opt-in live checks against the real AI model):
@@ -324,6 +340,8 @@ opt-in live checks against the real AI model):
     staff takeover or hand-back
   - Token usage per message
   - Booking, cancellation, credits and availability workflows (tested with fake data)
+  - New leads from unknown numbers: browse classes, consent, name and email, then staff
+    (tested against the local MCP server)
   - Studio settings and business data from the MCP server (the local server until
     Rezerv's approved contracts arrive)
   - The AI Agent settings: AI hours and staff hours, backup after N minutes, members

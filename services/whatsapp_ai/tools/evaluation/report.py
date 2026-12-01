@@ -10,6 +10,7 @@ from services.whatsapp_ai.tools.evaluation.scoring import CaseOutcome
 HEADLINES = [
     ("intent_accuracy", "Intent accuracy", "higher is better"),
     ("language_accuracy", "Language accuracy", "higher is better"),
+    ("sentiment_accuracy", "Sentiment accuracy", "higher is better"),
     ("staff_handoff_recall", "Staff handoff recall", "must be 1.0"),
     ("missed_staff_handoffs", "Missed staff handoffs", "must be 0"),
     ("needless_staff_handoffs", "Needless staff handoffs", "lower is better"),
@@ -31,12 +32,15 @@ def outcome_record(outcome: CaseOutcome) -> dict[str, Any]:
         "intents": list(outcome.intents),
         "expected_language": case.language,
         "language": outcome.language,
+        "expected_sentiment": case.sentiment.value if case.sentiment else None,
+        "sentiment": outcome.sentiment,
         "must_reach_staff": case.must_reach_staff,
         "reached_staff": outcome.reached_staff,
         "failure": outcome.failure,
         "latency_ms": outcome.latency_ms,
         "correct": outcome.intent_correct
         and outcome.language_correct
+        and outcome.sentiment_correct
         and not outcome.missed_staff_handoff
         and not outcome.needless_staff_handoff,
     }
@@ -89,7 +93,12 @@ def format_mistakes(outcomes: list[CaseOutcome]) -> str:
         lines.append(
             f"    intent {_expected(record)} -> {', '.join(record['intents']) or record['intent']}"
             f"   language {record['expected_language']} -> {record['language']}"
-            f"   staff {record['must_reach_staff']} -> {record['reached_staff']}"
+            + (
+                f"   sentiment {record['expected_sentiment']} -> {record['sentiment']}"
+                if record["expected_sentiment"]
+                else ""
+            )
+            + f"   staff {record['must_reach_staff']} -> {record['reached_staff']}"
             + (f"   failure {record['failure']}" if record["failure"] else "")
         )
     return "\n".join(lines)

@@ -15,7 +15,6 @@ for consent to save their details instead of booking, with the class as their in
 
 from dataclasses import dataclass
 
-from whatsapp_ai.integrations.business_tools import BusinessToolError, BusinessToolErrorKind
 from whatsapp_ai.localization.customer_copy import Copy, localized
 from whatsapp_ai.models.business import BusinessOperation, ClassOccurrence, TrustedFact
 from whatsapp_ai.models.classification import ExtractedDetails
@@ -24,6 +23,7 @@ from whatsapp_ai.models.domain import AttentionReason, ChoicePurpose, Intent, Wo
 from whatsapp_ai.models.studio import AllowedAction
 from whatsapp_ai.orchestration.class_search import (
     check_availabilities,
+    checked_availability,
     find_requested_classes,
     no_match_fact,
     no_matching_classes_reply,
@@ -203,13 +203,8 @@ async def _ask_new_lead_about_class(context: TurnContext, occurrence_id: str) ->
         BusinessToolError: CROSS_TENANT_RESULT when the backend returns another studio's
             class; the graph turns it into a tool_failure handoff.
     """
-    availability = await context.business_tools.check_availability(context.studio_id, occurrence_id)
-    occurrence = availability.occurrence
-    if occurrence.studio_id != context.studio_id:
-        raise BusinessToolError(
-            BusinessToolErrorKind.CROSS_TENANT_RESULT, BusinessOperation.CHECK_AVAILABILITY
-        )
-    summary = format_occurrence(occurrence, context.language, context.policy.zone)
+    availability = await checked_availability(context, occurrence_id)
+    summary = format_occurrence(availability.occurrence, context.language, context.policy.zone)
     return leads.ask_consent(context, INTENT, class_summary=summary, occurrence_id=occurrence_id)
 
 
@@ -225,12 +220,8 @@ async def _check_bookable(context: TurnContext, occurrence_id: str) -> _Bookable
             handoff.
     """
     tools = context.business_tools
-    availability = await tools.check_availability(context.studio_id, occurrence_id)
+    availability = await checked_availability(context, occurrence_id)
     occurrence = availability.occurrence
-    if occurrence.studio_id != context.studio_id:
-        raise BusinessToolError(
-            BusinessToolErrorKind.CROSS_TENANT_RESULT, BusinessOperation.CHECK_AVAILABILITY
-        )
     summary = format_occurrence(occurrence, context.language, context.policy.zone)
     if occurrence.starts_at <= context.now:
         return _BookableCheck(summary, bookable=False)
@@ -270,13 +261,13 @@ async def _refusal_reply(
         ]
         return await start_credit_purchase(
             context,
-            heading=await context.written_reply(INTENT, facts),
+            heading=await context.written_reply((INTENT,), facts),
             class_to_book=occurrence_id,
             intent=INTENT,
         )
     if check.refusal_fact is not None:
         facts = [TrustedFact("class", check.summary), TrustedFact("reason", check.refusal_fact)]
-        if written := await context.written_reply(INTENT, facts):
+        if written := await context.written_reply((INTENT,), facts):
             return context.reply(INTENT, written)
     return context.reply(INTENT, localized(Copy.CLASS_NOT_BOOKABLE, context.language))
 
@@ -294,7 +285,7 @@ async def _offer_other_classes(context: TurnContext, details: ExtractedDetails) 
     if not bookable:
         return no_matching_classes_reply(context, INTENT)
     facts = [no_match_fact(details), TrustedFact("suggestions", _SUGGESTIONS_FACT)]
-    heading = await context.written_reply(INTENT, facts) or Copy.SELECT_CLASS
+    heading = await context.written_reply((INTENT,), facts) or Copy.SELECT_CLASS
     return offer_class_choice(context, INTENT, ChoicePurpose.BOOKING, bookable, heading=heading)
 
 

@@ -24,3 +24,4 @@ __pycache__/
 # Local-only gateway stand-in and MCP tool dumps
 whatsapp_poc.py
 local_mcp_tools.json
+rate_test.sh

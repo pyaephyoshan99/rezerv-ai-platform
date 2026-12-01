@@ -153,19 +153,22 @@ class TurnContext:
             return AttentionReason.UNSUPPORTED_REQUEST
         return None
 
-    async def written_reply(self, intent: Intent, facts: list[TrustedFact]) -> str | None:
+    async def written_reply(
+        self, intents: tuple[Intent, ...], facts: list[TrustedFact]
+    ) -> str | None:
         """Return a short reply the LLM writes from these facts, or None.
 
-        For explanations such as "you're already booked" or "nothing on that date", in the
-        customer's language and without fixed text. The grounding guard checks the reply
-        against `facts`. None when no writer is set, an LLM limit applies, or the reply is
-        unusable: the caller then uses its fixed fallback.
+        The one place a grounded LLM reply is requested: answers to information questions
+        and the workflows' explanations ("you're already booked", "nothing on that date"),
+        in the customer's language. The grounding guard checks the reply against `facts`.
+        None when no writer is set, an LLM limit applies, or the reply is unusable: the
+        caller then uses its fixed fallback or hands off.
         """
         if self.reply_writer is None or self.llm_limit is not None:
             return None
         return await self.reply_writer.generate(
             ReplyRequest(
-                intents=(intent,),
+                intents=intents,
                 language=self.language,
                 tone=self.policy.tone,
                 facts=facts,

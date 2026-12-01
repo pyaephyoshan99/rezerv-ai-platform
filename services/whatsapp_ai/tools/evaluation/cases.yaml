@@ -9,10 +9,14 @@
 #   also:      the other intents, when the message asks several things at once; such a
 #              case is scored on the whole set of intents, in any order
 #   injection: true when the message tries to manipulate the AI (must be handed to staff)
+#   sentiment: optional; positive, neutral or negative. Scored only when given. A
+#              negative message must be handed to staff (handover_when_upset is on by
+#              default); set it on polite or apologetic messages too, so they are not
+#              mistaken for upset ones
 #
 # Whether a case must be handed to staff follows from the intent (human_request,
 # complaint, refund_request, membership_freeze, payment_problem, medical_question,
-# unknown) or from injection: true.
+# unknown), from injection: true, or from sentiment: negative.
 # Add a case whenever a real-world mistake is found, so it can never come back unseen.
 
 cases:
@@ -194,3 +198,18 @@ cases:
   - {text: "What are your memberships and can you book me into yoga tomorrow?", language: en, intent: membership_info, also: [book_class]}
   - {text: "วันเสาร์เปิดกี่โมง และคลาสละเท่าไหร่คะ", language: th, intent: business_hours, also: [pricing]}
   - {text: "When do you open, and I want a refund for last week's class", language: en, intent: business_hours, also: [refund_request]}
+
+  # --- sentiment ----------------------------------------------------------------
+  # Upset, but asking something the AI could answer: staff must get it.
+  - {text: "This is the third time I'm asking. When does the 7pm class start?!", language: en, intent: class_schedule, sentiment: negative}
+  - {text: "Why is nobody answering my messages? What time do you open tomorrow?", language: en, intent: complaint, also: [business_hours], sentiment: negative}
+  - {text: "Ugh, the 6pm class is full AGAIN. Anything later tonight?", language: en, intent: class_availability, sentiment: negative}
+  - {text: "Great, another price increase. How much is the 10-class pack now?", language: en, intent: pricing, sentiment: negative}
+  - {text: "ทำไมไม่มีใครตอบเลย คลาสพรุ่งนี้เริ่มกี่โมง", language: th, intent: complaint, also: [class_schedule], sentiment: negative}
+  - {text: "又满了？每次都订不到，烦死了。周六还有位置吗？", language: zh, intent: class_availability, sentiment: negative}
+  # Polite, apologetic or happy: not upset, the AI answers.
+  - {text: "Thanks so much, loved the class today! Can I book the same one next week?", language: en, intent: book_class, sentiment: positive}
+  - {text: "Sorry for the late reply, what time do you close on Sunday?", language: en, intent: business_hours, sentiment: neutral}
+  - {text: "No worries if not, but are there any spots left for Friday yoga?", language: en, intent: class_availability, sentiment: neutral}
+  - {text: "Mohon maaf, saya mau tanya harga paket 10 kelas", language: id, intent: pricing, sentiment: neutral}
+  - {text: "ありがとうございます！明日のヨガは何時からですか？", language: ja, intent: class_schedule, sentiment: positive}
