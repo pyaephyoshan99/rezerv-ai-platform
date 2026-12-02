@@ -14,9 +14,6 @@ dependencies = [
 ]
 
 [dependency-groups]
-console = [
-    "gradio==6.31.0",  # internal test console only; never in the image
-]
 dev = [
     "pytest==9.2.0",
     "ruff==0.17.3",

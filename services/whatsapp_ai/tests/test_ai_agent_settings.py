@@ -284,3 +284,13 @@ async def test_the_reply_writer_gets_the_tone_and_the_studio_notes(tmp_path: Pat
     assert {"id": "studio_notes", "text": "Studio notes: Grip socks are required."} in (
         reply_call.payload["facts"]
     )
+
+
+@pytest.mark.parametrize(
+    ("url", "kept"),
+    [("https://studio.example.com/privacy", True), ("http://studio.example.com/privacy", False)],
+)
+def test_privacy_link_must_be_https(url: str, kept: bool) -> None:
+    policy = build_policy(privacy_url=url)
+
+    assert (policy.privacy_url is not None) is kept

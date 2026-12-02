@@ -5,9 +5,9 @@ r"""Operator command: snapshot the MCP server's tool contracts as the approved l
 
 Lists the tools of the server at MCP_URL (with MCP_AUTH_TOKEN) and writes the contracts
 of the tools the orchestrator knows (one per business operation). Review the file, then
-point MCP_APPROVED_TOOLS_FILE at it. Readiness checks (GET /ready) compare the server's
-catalog with it, so a changed tool takes the service out of ready; a tool call itself
-does not check the catalog again.
+point MCP_APPROVED_TOOLS_FILE at it. The server's catalog is compared with it by
+readiness (GET /ready) and before every tool call (verified at most
+MCP_CATALOG_CACHE_SECONDS earlier), so a changed tool is never called.
 """
 
 import argparse

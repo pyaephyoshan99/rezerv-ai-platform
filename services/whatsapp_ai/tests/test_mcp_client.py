@@ -230,9 +230,11 @@ async def test_protocol_error_is_a_transport_failure_not_a_tool_answer(
     async def open_failing_session(_: McpClient) -> AsyncGenerator[ProtocolErrorSession]:
         yield ProtocolErrorSession()
 
+    client = test_server.client()
+    await client.verify_catalog([tool])  # Verified, so the failing call itself is reached.
     monkeypatch.setattr(McpClient, "_open", open_failing_session)
     with pytest.raises(BusinessToolError) as error:
-        await test_server.client().call_tool(tool, {"studio_id": "studio_101"})
+        await client.call_tool(tool, {"studio_id": "studio_101"})
 
     assert error.value.kind is BusinessToolErrorKind.TRANSPORT
 
@@ -298,3 +300,102 @@ async def test_logs_never_contain_arguments_or_results(
     logged = " ".join(f"{record.getMessage()} {record.__dict__}" for record in caplog.records)
     assert "mcp_tool_called" in logged
     assert "secret_studio_value" not in logged
+
+
+# --- Calls are gated on the catalog (review SEC-01) ----------------------------------------
+
+
+async def test_changed_tool_is_never_called(test_server: FakeRezervServer) -> None:
+    tool = await approved(test_server, "test_create_booking", BusinessOperation.CREATE_BOOKING)
+    approved_long_ago = ApprovedTool(
+        tool.operation,
+        tool.name,
+        {**tool.input_schema, "required": ["occurrence_id"]},  # The server's schema changed.
+        tool.output_schema,
+        is_read_only=False,
+    )
+
+    with pytest.raises(BusinessToolError) as error:
+        await test_server.client().call_tool(
+            approved_long_ago, {"occurrence_id": "occ_1", "idempotency_key": "k"}
+        )
+
+    assert error.value.kind is BusinessToolErrorKind.SCHEMA_MISMATCH
+    assert test_server.calls["book"] == 0
+
+
+async def test_wrong_toolset_version_is_never_called(test_server: FakeRezervServer) -> None:
+    tool = await approved(test_server, "test_list_schedule", BusinessOperation.LIST_SCHEDULE)
+
+    with pytest.raises(BusinessToolError) as error:
+        await test_server.client(required_version="toolset-2").call_tool(
+            tool, {"studio_id": "studio_101"}
+        )
+
+    assert error.value.kind is BusinessToolErrorKind.SCHEMA_MISMATCH
+    assert test_server.calls["schedule"] == 0
+
+
+async def test_one_listing_serves_every_approved_tool(test_server: FakeRezervServer) -> None:
+    schedule = await approved(test_server, "test_list_schedule", BusinessOperation.LIST_SCHEDULE)
+    booking = await approved(
+        test_server, "test_create_booking", BusinessOperation.CREATE_BOOKING, read_only=False
+    )
+    sessions = [0]
+
+    def counting_target() -> MCPServer:
+        sessions[0] += 1
+        return test_server.server
+
+    client = McpClient(
+        counting_target,
+        timeout_seconds=2,
+        catalog_cache_seconds=300,
+        approved_tools=[schedule, booking],
+    )
+
+    await client.call_tool(schedule, {"studio_id": "studio_101"})
+    await client.call_tool(booking, {"occurrence_id": "occ_1", "idempotency_key": "k"})
+    await client.call_tool(schedule, {"studio_id": "studio_101"})
+
+    assert sessions[0] == 4  # One catalog listing, then the three calls.
+
+
+async def test_stale_verification_is_checked_again(test_server: FakeRezervServer) -> None:
+    tool = await approved(test_server, "test_list_schedule", BusinessOperation.LIST_SCHEDULE)
+    clock = [0.0]
+    client = McpClient(
+        lambda: test_server.server,
+        timeout_seconds=2,
+        catalog_cache_seconds=300,
+        monotonic_clock=lambda: clock[0],
+    )
+    await client.call_tool(tool, {"studio_id": "studio_101"})
+
+    clock[0] = 301
+    client._target_factory = lambda: (_ for _ in ()).throw(ConnectionError())  # Server gone.
+    with pytest.raises(BusinessToolError) as error:
+        await client.call_tool(tool, {"studio_id": "studio_101"})
+
+    assert error.value.kind is BusinessToolErrorKind.TRANSPORT
+    assert test_server.calls["schedule"] == 1
+
+
+async def test_failed_call_clears_the_verification(test_server: FakeRezervServer) -> None:
+    tool = await approved(test_server, "test_unstructured_tool", BusinessOperation.LIST_SCHEDULE)
+    client = test_server.client()
+
+    with pytest.raises(BusinessToolError):
+        await client.call_tool(tool, {"studio_id": "studio_101"})
+
+    assert tool.name not in client._verified_at
+
+
+async def test_tool_error_answer_keeps_the_verification(test_server: FakeRezervServer) -> None:
+    tool = await approved(test_server, "test_failing_tool", BusinessOperation.LIST_SCHEDULE)
+    client = test_server.client()
+
+    with pytest.raises(BusinessToolError):
+        await client.call_tool(tool, {"studio_id": "studio_101"})
+
+    assert tool.name in client._verified_at  # The backend answered; the catalog is fine.

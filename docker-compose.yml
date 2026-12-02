@@ -16,6 +16,8 @@ services:
       context: .
       dockerfile: services/whatsapp_ai/Dockerfile
     image: rezerv-whatsapp-ai:local
+    # Only the AI service's own settings (.env.example lists them). Never put other
+    # services' secrets here, such as the Meta tokens of the local POC (.env.poc).
     env_file: services/whatsapp_ai/.env
     environment:
       APP_ENV: development

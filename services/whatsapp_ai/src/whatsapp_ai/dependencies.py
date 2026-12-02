@@ -71,18 +71,19 @@ async def build_dependencies(settings: Settings, resources: AsyncExitStack) -> S
         # Bearer is the only MCP auth mode (MCP_AUTH_MODE is validated in config.py); the
         # token may be empty for a local server without auth.
         token = settings.mcp_auth_token.get_secret_value() if settings.mcp_auth_token else None
-        mcp_client = McpClient(
-            bearer_transport_factory(settings.mcp_url, token, settings.mcp_timeout_seconds),
-            timeout_seconds=settings.mcp_timeout_seconds,
-            catalog_cache_seconds=settings.mcp_catalog_cache_seconds,
-            required_toolset_version=settings.mcp_required_toolset_version,
-        )
         if settings.mcp_approved_tools_file:
             approved_tools = load_approved_tools(Path(settings.mcp_approved_tools_file))
             logger.info(
                 "mcp_approved_tools_loaded",
                 extra=log_fields(tools=",".join(tool.name for tool in approved_tools)),
             )
+        mcp_client = McpClient(
+            bearer_transport_factory(settings.mcp_url, token, settings.mcp_timeout_seconds),
+            timeout_seconds=settings.mcp_timeout_seconds,
+            catalog_cache_seconds=settings.mcp_catalog_cache_seconds,
+            required_toolset_version=settings.mcp_required_toolset_version,
+            approved_tools=approved_tools,
+        )
 
     business_tools = None
     if mcp_client is not None and approved_tools:

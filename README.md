@@ -143,29 +143,12 @@ STUDIO_CONFIG_SOURCE=mcp
 ```
 
 Review the snapshot before using it: the service calls only the tools in it, and refuses
-them if the server's schemas change. Docker Compose mounts `services/whatsapp_ai/dev/` read-only and reaches
+a tool whose schema on the server changed. Every call needs the tool verified against the
+server's catalog within `MCP_CATALOG_CACHE_SECONDS` (default 300); a changed or missing
+tool, or an unreachable catalog, fails the call (a `tool_failure` handoff) before
+anything is sent. Docker Compose mounts `services/whatsapp_ai/dev/` read-only and reaches
 the MCP server through `host.docker.internal`. The request's `business_id` and
 `policy_context.studio_policy_version` must match a studio the MCP server knows.
-
-### Test console (Gradio)
-
-A chat page that plays the gateway: it calls the running service's real
-`POST /api/v1/ai/messages`, keeps the conversation history, and shows each decision
-(reply, handoff or silent), the workflow state and token usage. A switch sets who answers
-(AI on, Staff in control with staff replies, AI paused), as the gateway would. For demos, prompt tuning,
-QA and translation review before the gateway is connected.
-
-```bash
-docker compose up -d                                  # the service must be running
-uv run --group console python -m services.whatsapp_ai.tools.test_console   # http://127.0.0.1:7860
-```
-
-It reads `INTERNAL_API_TOKEN` from `services/whatsapp_ai/.env`, and optionally `TEST_CONSOLE_API_URL`
-(default `http://localhost:8001`) and `TEST_CONSOLE_PORT` (default `7860`). Use the
-studios the MCP server knows. Internal only: it listens on 127.0.0.1,
-never creates a public share link, sends no Gradio analytics, and its dependencies (the
-`console` group) are not in the Docker image. Plain `uv run` removes the `console` group
-again; that is expected.
 
 ## Tests and checks
 
@@ -362,7 +345,6 @@ services/whatsapp_ai/src/whatsapp_ai/       The WhatsApp AI service (python -m w
                           review translations, snapshot MCP tools)
 services/whatsapp_ai/tests/                 Offline tests (fakes/, support/, live/)
 services/whatsapp_ai/tools/                 Development only, not in the image:
-  test_console/           Internal Gradio test console
   evaluation/             AI evaluation: synthetic cases and the scoring runner
 services/whatsapp_ai/dev/                   Local config (approved MCP tools), mounted by Compose
 services/whatsapp_ai/Dockerfile             This service's image (build context: repository root)

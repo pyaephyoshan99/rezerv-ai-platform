@@ -9,6 +9,7 @@ The AI Agent settings page of the Rezerv dashboard sets the fields from `staff_h
 behaviour from before that page.
 """
 
+import logging
 from datetime import date, time
 from enum import StrEnum
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -16,6 +17,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, HttpUrl, field_validator
 
 from whatsapp_ai.models.domain import Language
+
+logger = logging.getLogger(__name__)
 
 
 class AiMode(StrEnum):
@@ -129,8 +132,8 @@ class StudioPolicy(StudioModel):
         handover_when_upset: Hand a negative message to staff (True) or answer it.
         reply_language: The client's language, or always English.
         extra_knowledge: Studio-written notes the AI may use as facts, never as instructions.
-        privacy_url: The studio's privacy notice, linked when the AI asks an unknown
-            sender for consent to save their contact details.
+        privacy_url: The studio's privacy notice (https only), linked when the AI asks an
+            unknown sender for consent to save their contact details.
     """
 
     # Rezerv's profile calls it business_id; studio_id is still accepted.
@@ -155,6 +158,19 @@ class StudioPolicy(StudioModel):
     reply_language: ReplyLanguage = ReplyLanguage.CLIENT
     extra_knowledge: str | None = Field(default=None, max_length=2000)
     privacy_url: HttpUrl | None = None
+
+    @field_validator("privacy_url")
+    @classmethod
+    def privacy_link_is_https(cls, url: HttpUrl | None) -> HttpUrl | None:
+        """Drop a privacy link that is not https (review SEC-06).
+
+        The link is sent to customers, so plain http is never shown. It is dropped rather
+        than failing the whole profile: the consent question is then asked without it.
+        """
+        if url is not None and url.scheme != "https":
+            logger.warning("studio_privacy_url_not_https")
+            return None
+        return url
 
     @field_validator("tone", mode="before")
     @classmethod

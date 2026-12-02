@@ -6,6 +6,12 @@ by cli/snapshot_mcp_tools.py; today the local MCP server's, until D-03 confirms 
 and are passed in as `ApprovedTool` contracts. Without them no tool is called and the
 service reports not ready.
 
+Every tool call is gated on the catalog (review SEC-01): the tool must have been
+verified unchanged on the server within MCP_CATALOG_CACHE_SECONDS, or it is verified
+first. A missing or changed tool, a wrong toolset version or an unreachable catalog fails
+the call closed, before anything is sent to the tool. One listing refreshes every
+approved tool, so a call waits for a listing only when the cache is stale.
+
 Each call opens a short-lived session. That is the simplest correct lifecycle; measure
 real latency before adding a pooled session (spec section 9, Performance).
 """
@@ -66,6 +72,8 @@ class McpClient:
         timeout_seconds: Limit for each whole call or catalog listing, and the read timeout.
         catalog_cache_seconds: How long a successful catalog verification counts as fresh.
         required_toolset_version: The server version the catalog must report; None skips it.
+        approved_tools: Every tool this service may call. A call verifies them all at once,
+            so one listing serves every tool until the cache expires.
         monotonic_clock: Clock for the verification cache; replaceable in tests.
     """
 
@@ -75,17 +83,18 @@ class McpClient:
         timeout_seconds: float,
         catalog_cache_seconds: float,
         required_toolset_version: str | None = None,
+        approved_tools: list[ApprovedTool] | None = None,
         monotonic_clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._target_factory = target_factory
         self._timeout_seconds = timeout_seconds
         self._catalog_cache_seconds = catalog_cache_seconds
         self._required_toolset_version = required_toolset_version
+        self._approved_tools = list(approved_tools or [])
         self._clock = monotonic_clock
-        # When each set of tools was last verified. Keyed by the tool names, so the
-        # readiness of one set (get_studio_profile alone) never stands in for another
-        # (every approved tool).
-        self._verified_at: dict[frozenset[str], float] = {}
+        # When each tool was last verified unchanged, by name. Per tool, so a verified
+        # get_studio_profile never vouches for another tool.
+        self._verified_at: dict[str, float] = {}
 
     # --- Tool catalog verification -------------------------------------------------
 
@@ -122,9 +131,15 @@ class McpClient:
             mismatched_tools=mismatched,
             toolset_version_matches=version_matches,
         )
-        if verification.is_verified:
-            self._verified_at[_tool_set(approved_tools)] = self._clock()
-        else:
+        now = self._clock()
+        for tool in approved_tools:
+            if version_matches and tool.name in listed and tool.name not in mismatched:
+                self._verified_at[tool.name] = now
+            else:
+                self._verified_at.pop(tool.name, None)
+        if not version_matches:
+            self._verified_at.clear()
+        if not verification.is_verified:
             logger.warning(
                 "mcp_catalog_verification_failed",
                 extra=log_fields(
@@ -155,8 +170,7 @@ class McpClient:
         """Readiness check: re-verifies only when the cached verification is stale."""
         if not approved_tools:
             return False  # Nothing approved yet: there is no business-tool capability.
-        verified_at = self._verified_at.get(_tool_set(approved_tools))
-        if verified_at is not None and self._clock() - verified_at < self._catalog_cache_seconds:
+        if all(self._is_fresh(tool) for tool in approved_tools):
             return True
         try:
             return (await self.verify_catalog(approved_tools)).is_verified
@@ -164,10 +178,38 @@ class McpClient:
             logger.warning("mcp_catalog_unreachable")
             return False
 
+    def _is_fresh(self, tool: ApprovedTool) -> bool:
+        """Whether the tool was verified unchanged within the cache time."""
+        verified_at = self._verified_at.get(tool.name)
+        return verified_at is not None and self._clock() - verified_at < self._catalog_cache_seconds
+
+    async def _require_verified(self, tool: ApprovedTool) -> None:
+        """Gate a call: the tool must be freshly verified, or is verified now.
+
+        Raises:
+            BusinessToolError: SCHEMA_MISMATCH when the tool is missing or changed, or the
+                toolset version differs; TRANSPORT when the catalog cannot be read.
+        """
+        if self._is_fresh(tool):
+            return
+        tools = {item.name: item for item in [*self._approved_tools, tool]}
+        try:
+            await self.verify_catalog(list(tools.values()))
+        except Exception:
+            logger.warning("mcp_catalog_unreachable")
+            raise BusinessToolError(BusinessToolErrorKind.TRANSPORT, tool.operation) from None
+        if not self._is_fresh(tool):
+            logger.warning("mcp_call_refused_unverified", extra=log_fields(tool=tool.name))
+            raise BusinessToolError(BusinessToolErrorKind.SCHEMA_MISMATCH, tool.operation)
+
     # --- Tool calls ------------------------------------------------------------------
 
     async def call_tool(self, tool: ApprovedTool, arguments: dict[str, Any]) -> dict[str, Any]:
         """Call one approved tool and return its structured result.
+
+        The tool's contract is verified first (`_require_verified`). Any failure other
+        than the tool's own error answer clears its verification, so the next call checks
+        the catalog again.
 
         Raises BusinessToolError for every failure. Reads are retried once on transport
         failures or timeouts; writes are never retried here.
@@ -175,8 +217,11 @@ class McpClient:
         attempts = MAX_READ_ATTEMPTS if tool.is_read_only else 1
         for attempt in range(1, attempts + 1):
             try:
+                await self._require_verified(tool)
                 return await self._call_once(tool, arguments)
             except BusinessToolError as error:
+                if error.kind is not BusinessToolErrorKind.TOOL_ERROR:
+                    self._verified_at.pop(tool.name, None)
                 retryable = error.kind in (
                     BusinessToolErrorKind.TRANSPORT,
                     BusinessToolErrorKind.TIMEOUT,
@@ -244,8 +289,3 @@ class McpClient:
             self._target_factory(), read_timeout_seconds=self._timeout_seconds
         ) as client:
             yield client
-
-
-def _tool_set(tools: list[ApprovedTool]) -> frozenset[str]:
-    """The names of a set of approved tools, as the key of its cached verification."""
-    return frozenset(tool.name for tool in tools)

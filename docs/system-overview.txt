@@ -348,9 +348,6 @@ opt-in live checks against the real AI model):
     only, always-staff topics, upset handover, tone, English only, studio notes
   - Lists and Yes/No buttons to tap on WhatsApp, with the numbered text as fallback
   - Docker image and Docker Compose for local use
-  - An internal test console (Gradio) that plays the gateway, for demos and QA. It runs
-    on the developer's machine only and is not part of the production image:
-      uv run --group console python -m services.whatsapp_ai.tools.test_console
   - Every application module, class and function documented (PEP 257, Google
     style), checked automatically by the linter
 

@@ -30,7 +30,7 @@ New fields are optional. A profile without them behaves as it does today.
 | Tone | `tone` (exists, **values change**) | `friendly`, `professional`, `short_and_simple`. The current `short_friendly` and `formal` stay accepted and mean `friendly` and `professional` | required |
 | Language | `reply_language` (new) | `client` (Reply in the client's language), `english` (English only) | `client` |
 | Extra things the AI should know | `extra_knowledge` (new) | text, at most 2,000 characters; please enforce the same limit on the page | `null` |
-| (none; studio's privacy notice) | `privacy_url` (new) | URL (https in production), linked when the AI asks an unknown number for consent to save their name and email | `null`: the consent question has no link |
+| (none; studio's privacy notice) | `privacy_url` (new) | https URL (plain http is dropped), linked when the AI asks an unknown number for consent to save their name and email | `null`: the consent question has no link |
 | Stay quiet for | `staff_quiet_hours` (new) | integer hours (the page offers 1, 4, 12, 24). **For the gateway** (section 2.2); the AI does not read it | n/a |
 
 Business hours and holidays keep coming from the existing `opening_hours` and
