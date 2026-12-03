@@ -396,7 +396,7 @@ Follow one customer message through the code, in this order:
 2. `services/whatsapp_ai/src/whatsapp_ai/orchestration/orchestrator.py`: the pipeline. Its module docstring lists every
    step (claim, lease, gate, graph, save).
 3. `services/whatsapp_ai/src/whatsapp_ai/orchestration/conversation_gate.py`: when the AI must stay silent.
-4. `services/whatsapp_ai/src/whatsapp_ai/orchestration/conversation_graph/graph.py`, then `nodes.py` and `edges.py`: the
+4. `services/whatsapp_ai/src/whatsapp_ai/orchestration/conversation_graph/graph.py`, then `nodes/` and `edges.py`: the
    steps of one turn (commands, guardrails, pending reply, classify, answer or workflow).
 5. `services/whatsapp_ai/src/whatsapp_ai/orchestration/conversation_graph/intent_rules.py`: which intents go to staff,
    are answered, or start a flow. Then `information/` (answers and facts) for

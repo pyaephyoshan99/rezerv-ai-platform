@@ -12,8 +12,8 @@ from services.whatsapp_ai.tests.support.conversation_graph_diagram import (
 )
 from services.whatsapp_ai.tests.support.orchestrator_harness import OrchestratorHarness
 from whatsapp_ai.models.domain import Intent
-from whatsapp_ai.orchestration.conversation_graph import nodes as graph_nodes
 from whatsapp_ai.orchestration.conversation_graph.nodes import Node
+from whatsapp_ai.orchestration.conversation_graph.nodes import entry as graph_nodes
 
 pytestmark = pytest.mark.anyio
 

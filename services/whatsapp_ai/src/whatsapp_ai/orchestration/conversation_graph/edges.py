@@ -1,7 +1,7 @@
 """Routing rules of the conversation graph: which node runs next.
 
 Every rule here is plain code over the turn state. To add a flow, add its nodes in
-nodes.py, a branch here, and register both in graph.py.
+nodes/flows.py, a branch here, and register both in graph.py.
 """
 
 from collections.abc import Callable

@@ -26,9 +26,9 @@ Gateway ──POST /api/v1/ai/messages──▶ FastAPI
    6-11 ConversationGraph.decide  (LangGraph, under AI_REQUEST_TIMEOUT_SECONDS)
         fixed text for the language            localization/fixed_text_translations.py (one LLM translation per new language)
         checkout status, if a link is out      workflows/payments.py (MCP; a paid checkout is answered at once)
-        commands: STAFF / MENU                 conversation_graph/nodes.py, main_menu.py, text_commands.py
+        commands: STAFF / MENU                 conversation_graph/nodes/entry.py, main_menu.py, text_commands.py
         input_guardrails: prompt injection     guardrails/injection_guard.py
-        pending_reply: numbers / YES / NO      conversation_graph/nodes.py
+        pending_reply: numbers / YES / NO      conversation_graph/nodes/entry.py
         LLM limit reached? -> silence          llm_limits.py (usage read before the graph; also checked for menu picks answered by the LLM)
         classify (LLM) + escalation rules      llm/classifier.py, conversation_graph/intent_rules.py
         routing to the next node               conversation_graph/edges.py, intent_rules.py
@@ -56,7 +56,7 @@ Steps 6 to 11 are a LangGraph `StateGraph` in `services/whatsapp_ai/src/whatsapp
 | File | Holds |
 |---|---|
 | `state.py` | `TurnState`: what passes between nodes during one turn |
-| `nodes.py` | One function per step; entry nodes, then answer and workflow nodes |
+| `nodes/` | One method per step, a file per area: `entry.py` (commands, guardrails, pending reply, classify), `replies.py` (fixed replies, handoffs, information answers), `flows.py` (booking, cancellation, credits), `leads.py` (new leads); `ConversationNodes` in `__init__.py` combines them |
 | `edges.py` | Every routing rule (which node runs next), all in code |
 | `graph.py` | Wiring, compilation, and `ConversationGraph.decide` used by the orchestrator |
 | `intent_rules.py` | Which intents go to staff, are answered, or start a flow |
@@ -88,7 +88,7 @@ To add a flow (for example rescheduling):
 2. A new `workflows/` module with the business logic. Use `TurnContext.action_blocker`
    for its permission check, `TurnContext.offer_choices` for a numbered pick and
    `formatting.yes_no_choices` for a confirmation.
-3. `nodes.py`: one node per step. `graph.py` registers every node automatically, and any
+3. `nodes/`: one node per step, in the file for its area (`flows.py` for a flow). `graph.py` registers every node automatically, and any
    node that is not an entry node ends the turn.
 4. `edges.py` and `intent_rules.py`: the intent in `FLOW_INTENTS` and `_FLOW_START_NODES`,
    a numbered pick in `_SELECTION_NODES`, a YES/NO step in `_CONFIRMATION_NODES`.
