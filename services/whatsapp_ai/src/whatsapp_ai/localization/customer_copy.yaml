@@ -187,6 +187,14 @@ messages:
     id: Maaf, saya belum menangkap pilihan Anda! 😊 Pilih salah satu nomor di atas atau ketik MENU untuk mulai lagi.
     ms: Maaf, saya kurang faham pilihan anda! 😊 Sila pilih salah satu nombor di atas atau taip MENU untuk mula semula.
     fil: Sorry, hindi ko masyadong naintindihan ang pinili mo! 😊 Pumili ng isa sa mga numero sa itaas, o i-type ang MENU para magsimula ulit.
+  message_not_understood:
+    en: Sorry, I didn't quite catch that! 😊 Could you say it another way? Type MENU to see what I can help with.
+    th: ขออภัยค่ะ/ครับ ยังไม่เข้าใจข้อความนั้น 😊 ช่วยพิมพ์ใหม่อีกครั้งได้ไหมคะ/ครับ? พิมพ์ MENU เพื่อดูสิ่งที่ช่วยได้
+    zh: 抱歉，我没太明白您的意思！😊 能换个说法吗？输入 MENU 查看我能帮您做什么。
+    ja: すみません、うまく理解できませんでした 😊 別の言い方で送っていただけますか？MENU と入力すると、お手伝いできることが表示されます。
+    id: Maaf, saya belum menangkap maksud Anda! 😊 Bisa ditulis dengan cara lain? Ketik MENU untuk melihat apa yang bisa saya bantu.
+    ms: Maaf, saya kurang faham mesej anda! 😊 Boleh tulis dengan cara lain? Taip MENU untuk lihat apa yang boleh saya bantu.
+    fil: Sorry, hindi ko masyadong naintindihan! 😊 Puwede mo bang sabihin sa ibang paraan? I-type ang MENU para makita kung ano ang maitutulong ko.
   choices_expired:
     en: "Sorry, that list has expired. Type MENU and I'll show you the options again."
     th: "ขออภัย รายการนั้นหมดอายุแล้ว พิมพ์ MENU แล้วจะแสดงตัวเลือกให้อีกครั้ง"

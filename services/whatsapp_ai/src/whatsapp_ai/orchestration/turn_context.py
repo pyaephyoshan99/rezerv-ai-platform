@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
 from whatsapp_ai.integrations.business_tools import BusinessTools
-from whatsapp_ai.llm.reply_generator import GroundedReplyGenerator, ReplyRequest
+from whatsapp_ai.llm.reply_generator import GroundedReplyGenerator, ReplyDraft, ReplyRequest
 from whatsapp_ai.localization.customer_copy import Copy
 from whatsapp_ai.models.business import BusinessOperation, TrustedFact
 from whatsapp_ai.models.decisions import Decision, DecisionKind, HandoffStyle, ReplyChoices
@@ -164,9 +164,20 @@ class TurnContext:
         None when no writer is set, an LLM limit applies, or the reply is unusable: the
         caller then uses its fixed fallback or hands off.
         """
+        draft = await self.reply_draft(intents, facts)
+        return draft.text if draft is not None and draft.is_accepted else None
+
+    async def reply_draft(
+        self, intents: tuple[Intent, ...], facts: list[TrustedFact]
+    ) -> ReplyDraft | None:
+        """Return the LLM's draft reply and why it may not be sent, or None.
+
+        Like `written_reply`, for callers that hand off and need to know why a draft was
+        refused. None when no writer is set or an LLM limit applies.
+        """
         if self.reply_writer is None or self.llm_limit is not None:
             return None
-        return await self.reply_writer.generate(
+        return await self.reply_writer.draft(
             ReplyRequest(
                 intents=intents,
                 language=self.language,

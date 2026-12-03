@@ -81,6 +81,22 @@ def answer_escalation_reason(
     return None
 
 
+def gets_a_second_chance(
+    classification: ClassificationResult, handover_when_upset: bool = True
+) -> bool:
+    """Whether a message goes to staff only because it was not understood.
+
+    True for a message classified as unknown and nothing else, with no failure, no request
+    for a person and no upset to hand over: the customer is asked to say it another way
+    once before staff are involved.
+    """
+    return (
+        classification.failure is None
+        and classification.intents == (Intent.UNKNOWN,)
+        and answer_escalation_reason(classification, handover_when_upset) is None
+    )
+
+
 def first_escalating_intent(intents: tuple[Intent, ...]) -> Intent | None:
     """Return the first intent a person must handle, or None when there is none."""
     return next((intent for intent in intents if intent in ESCALATING_INTENTS), None)

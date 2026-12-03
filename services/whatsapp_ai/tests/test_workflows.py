@@ -172,7 +172,7 @@ async def test_yes_without_pending_confirmation_is_not_authorization(
 
     response = await harness.send("yes")
 
-    assert response.attention_reason is AttentionReason.UNSUPPORTED_REQUEST
+    assert english(Copy.MESSAGE_NOT_UNDERSTOOD) in response.response.text
     assert harness.tools.calls_to(BusinessOperation.CREATE_BOOKING) == []
 
 

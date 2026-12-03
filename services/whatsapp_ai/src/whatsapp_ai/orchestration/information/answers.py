@@ -17,6 +17,7 @@ import asyncio
 import logging
 
 from rezerv_common.structured_logging import log_fields
+from whatsapp_ai.guardrails.grounding import GroundingRejection
 from whatsapp_ai.localization.customer_copy import Copy, localized
 from whatsapp_ai.models.business import Availability, ClassOccurrence, TrustedFact
 from whatsapp_ai.models.classification import ExtractedDetails
@@ -34,6 +35,7 @@ from whatsapp_ai.orchestration.class_search import (
 from whatsapp_ai.orchestration.formatting import format_booking, format_occurrence
 from whatsapp_ai.orchestration.information.bookings import upcoming_bookings
 from whatsapp_ai.orchestration.information.facts import (
+    assistant_identity_fact,
     collect_facts,
     schedule_facts,
     topic_is_supported,
@@ -107,8 +109,10 @@ class InformationAnswers:
 
         The decision's `intents` holds only the first of `intents`; the graph adds the
         others. Stays silent (suppressed) when an LLM limit applies, hands off with
-        unsupported_request when there are no facts, and with tool_failure when the
-        generator returns no usable reply.
+        unsupported_request when there are no facts or the reply cites none (the facts do
+        not answer the question), and with tool_failure when the model fails or the reply
+        breaks another grounding rule. The facts always include the assistant's identity,
+        so "are you a real person?" is answered.
         """
         intent = intents[0]
         if context.llm_limit is not None:
@@ -119,10 +123,12 @@ class InformationAnswers:
         if not facts:
             # The trusted source has nothing relevant: never improvise an answer.
             return context.handoff(AttentionReason.UNSUPPORTED_REQUEST, intent)
-        reply = await context.written_reply(intents, facts)
-        if reply is None:
+        draft = await context.reply_draft(intents, [*facts, assistant_identity_fact(context)])
+        if draft is not None and draft.rejection == GroundingRejection.NO_CITED_FACTS:
+            return context.handoff(AttentionReason.UNSUPPORTED_REQUEST, intent)
+        if draft is None or draft.text is None or not draft.is_accepted:
             return context.handoff(AttentionReason.TOOL_FAILURE, intent)
-        return context.reply(intent, reply)
+        return context.reply(intent, draft.text)
 
 
 async def _answer_availability(context: TurnContext, details: ExtractedDetails) -> Decision:

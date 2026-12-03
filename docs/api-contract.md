@@ -206,7 +206,8 @@ Every error body has the same shape:
 | 500 | `internal_error` | Retry with the same `message_id` (the claim is released) |
 
 Model, MCP and deadline failures are **not** HTTP errors. They return `200` with a staff
-handoff and `attention_reason: "tool_failure"`.
+handoff and `attention_reason: "tool_failure"`. A question the studio's information does
+not answer is handed off with `unsupported_request` instead.
 
 ## Correlation IDs
 

@@ -49,6 +49,7 @@ class Copy(StrEnum):
     YES_BUTTON = "yes_button"
     NO_BUTTON = "no_button"
     CHOICE_NOT_UNDERSTOOD = "choice_not_understood"
+    MESSAGE_NOT_UNDERSTOOD = "message_not_understood"
     CHOICES_EXPIRED = "choices_expired"
     HANDOFF_WAITING = "handoff_waiting"
     NO_MATCHING_CLASSES = "no_matching_classes"

@@ -128,6 +128,9 @@ Concurrency
                              said NO), so they are not asked again. The name and
                              email they give go straight to Rezerv (update_lead) and
                              are never stored here or repeated in a reply
+      last_message_unclear   The last message was not understood and the customer
+                             was asked to say it another way; a second one in a row
+                             goes to staff. Cleared by any other reply
       highest_state_version  The highest gateway state_version seen. When the gateway
                              sends a higher one (staff took over and handed back),
                              old menus and YES/NO are dropped

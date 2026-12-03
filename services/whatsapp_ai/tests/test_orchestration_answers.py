@@ -50,6 +50,43 @@ async def test_ungrounded_reply_falls_back_to_handoff(harness: OrchestratorHarne
     assert "05:00" not in response.response.text
 
 
+async def test_are_you_a_person_alone_is_answered_from_the_identity_fact(
+    harness: OrchestratorHarness,
+) -> None:
+    harness.llm.classifications.append(classification("faq"))
+    harness.llm.replies.append(
+        {
+            "reply": "I'm the studio's automated assistant.",
+            "fact_ids": ["assistant_identity"],
+            "language": "en",
+        }
+    )
+
+    response = await harness.send("are you a real person?")
+
+    assert response.attention_reason is None
+    assert "I'm the studio's automated assistant." in response.response.text
+    facts = harness.llm.calls[1].payload["facts"]
+    assert {
+        "id": "assistant_identity",
+        "text": "The customer is chatting with Test Studio's automated assistant, not a person.",
+    } in facts
+
+
+async def test_reply_citing_no_facts_hands_off_as_unsupported_request(
+    harness: OrchestratorHarness,
+) -> None:
+    harness.llm.classifications.append(classification("faq"))
+    harness.llm.replies.append(
+        {"reply": "I'm not sure about that one.", "fact_ids": [], "language": "en"}
+    )
+
+    response = await harness.send("do you have parking for buses?")
+
+    assert response.attention_reason is AttentionReason.UNSUPPORTED_REQUEST
+    assert "I'm not sure" not in response.response.text
+
+
 async def test_missing_studio_information_hands_off(tmp_path: Path) -> None:
     harness = await OrchestratorHarness(tmp_path, policy=build_policy(locations=[])).start()
     harness.llm.classifications.append(classification("location"))
@@ -95,7 +132,9 @@ async def test_schedule_never_shows_past_occurrences(harness: OrchestratorHarnes
 
     await harness.send("What classes are on?")
 
-    facts = harness.llm.calls[1].payload["facts"]
+    facts = [
+        fact for fact in harness.llm.calls[1].payload["facts"] if fact["id"] != "assistant_identity"
+    ]
     assert len(facts) == 1
     assert "2026-11-04" in facts[0]["text"]
 

@@ -10,12 +10,13 @@ from rezerv_common.structured_logging import log_fields
 from whatsapp_ai.guardrails.injection_guard import detect_prompt_injection
 from whatsapp_ai.language.detection import resolve_language
 from whatsapp_ai.localization.customer_copy import Copy, localized
-from whatsapp_ai.models.classification import ExtractedDetails
-from whatsapp_ai.models.decisions import HandoffStyle
+from whatsapp_ai.models.classification import ClassificationResult, ExtractedDetails
+from whatsapp_ai.models.decisions import Decision, HandoffStyle
 from whatsapp_ai.models.domain import CONFIRMATION_STATES, AttentionReason, Intent, WorkflowState
 from whatsapp_ai.orchestration.conversation_graph.intent_rules import (
     escalation_reason,
     first_escalating_intent,
+    gets_a_second_chance,
 )
 from whatsapp_ai.orchestration.conversation_graph.main_menu import menu_choice_intent, show_menu
 from whatsapp_ai.orchestration.conversation_graph.nodes.base import NodesBase, decided
@@ -86,15 +87,21 @@ class EntryNodes(NodesBase):
             update = _number_or_yes_with_nothing_pending(context)
         if update is not None:
             return update
-        # Any other free text closes a pending menu or confirmation.
-        return {"context": context.with_state(context.idle_state())}
+        # Any other free text closes a pending menu or confirmation. Whether the last
+        # message was not understood is kept for classify (a second one goes to staff).
+        idle = context.idle_state().model_copy(
+            update={"last_message_unclear": conversation.last_message_unclear}
+        )
+        return {"context": context.with_state(idle)}
 
     async def classify(self, state: TurnState) -> TurnUpdate:
         """Entry step 4: classify free text with the LLM and settle the reply language.
 
         Decides silence without calling the model when an LLM limit is reached, and a
-        handoff when the model suspects prompt injection or `escalation_reason` applies.
-        Otherwise returns the updated context, `intents` and `details` for the intent routing.
+        handoff when the model suspects prompt injection or `escalation_reason` applies. A
+        message that was only not understood is first answered with "say it another way";
+        the second in a row goes to staff. Otherwise returns the updated context, `intents`
+        and `details` for the intent routing.
         """
         context = state["context"]
         if context.llm_limit is not None:
@@ -120,6 +127,8 @@ class EntryNodes(NodesBase):
                 )
             )
         if reason := escalation_reason(classification, context.policy.handover_when_upset):
+            if _asks_to_rephrase(context, classification):
+                return decided(_rephrase_reply(context))
             intent = first_escalating_intent(classification.intents) or classification.intent
             # The intents are kept so the response still reports every one of them.
             return {
@@ -198,3 +207,22 @@ def _number_or_yes_with_nothing_pending(context: TurnContext) -> TurnUpdate | No
     if number is not None or expired_confirmation:
         return decided(context.reply(None, localized(Copy.CHOICES_EXPIRED, context.language)))
     return None
+
+
+def _asks_to_rephrase(context: TurnContext, classification: ClassificationResult) -> bool:
+    """Whether a not-understood message gets "say it another way" instead of staff.
+
+    Only the first in a row. While a payment is awaited, the payment step replaces either
+    answer with "payment not received yet" (payments.while_payment_pending).
+    """
+    return (
+        gets_a_second_chance(classification, context.policy.handover_when_upset)
+        and not context.state.last_message_unclear
+    )
+
+
+def _rephrase_reply(context: TurnContext) -> Decision:
+    """Ask the customer to say it another way, remembering it for the next message."""
+    next_state = context.state.model_copy(update={"last_message_unclear": True})
+    body = localized(Copy.MESSAGE_NOT_UNDERSTOOD, context.language)
+    return context.reply(Intent.UNKNOWN, body, next_state)

@@ -150,6 +150,7 @@ class RawGeneratedReply(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     reply: str = Field(min_length=1, max_length=2_000)
-    fact_ids: list[str] = Field(min_length=1, max_length=50)
+    # May be empty: the grounding guard then rejects the reply as no_cited_facts.
+    fact_ids: list[str] = Field(max_length=50)
     # The language the model says it wrote in; checked where the script cannot tell.
     language: str | None = Field(default=None, max_length=35)

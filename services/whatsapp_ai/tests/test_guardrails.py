@@ -171,3 +171,12 @@ def test_digit_inside_a_longer_number_does_not_ground_it() -> None:
 def test_localized_digits_are_compared_as_numbers() -> None:
     thai_reply = "วันเสาร์เปิด ๐๘:๐๐"
     assert check(thai_reply, language=Language.THAI).is_accepted
+
+
+def test_time_without_leading_zero_is_grounded() -> None:
+    assert check("Saturday 8:00-18:00.").is_accepted
+
+
+def test_hour_of_a_time_does_not_ground_a_lone_number() -> None:
+    result = check("Saturday: 8 spots left.")
+    assert result.rejection is GroundingRejection.UNGROUNDED_NUMBER

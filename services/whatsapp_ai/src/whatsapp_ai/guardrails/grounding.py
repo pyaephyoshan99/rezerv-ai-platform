@@ -7,7 +7,8 @@ A reply is accepted only when it:
   declares (the script alone cannot tell Spanish from English);
 - contains no link, email address or number absent from the trusted facts. Every number
   counts, single digits too (spots left and credits are usually one digit), and each is
-  compared whole: a "5" is not grounded by the "5" inside "15".
+  compared whole: a "5" is not grounded by the "5" inside "15". A clock time is one
+  number, so "8:00" is grounded by "08:00".
 
 Customer text is never grounding: a number the customer typed is not trusted just
 because the reply repeats it.
@@ -24,7 +25,8 @@ from whatsapp_ai.models.domain import has_prewritten_text, normalize_language_co
 
 _URL = re.compile(r"(?:https?://|www\.)[^\s<>\"')\]]+", re.IGNORECASE)
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-_NUMBER = re.compile(r"\d+")
+# A clock time ("8:00", "08:00") is one number; any other run of digits is one too.
+_NUMBER = re.compile(r"\d{1,2}:\d{2}|\d+")
 _TRAILING_PUNCTUATION = ".,;:!?"
 
 
@@ -96,9 +98,8 @@ def check_reply_grounding(
     if any(email.lower() not in trusted_emails for email in _EMAIL.findall(reply)):
         return GroundingResult(GroundingRejection.UNGROUNDED_EMAIL)
 
-    trusted_numbers = set(_NUMBER.findall(_ascii_digits(trusted_text)))
-    reply_numbers = _NUMBER.findall(_ascii_digits(reply))
-    if any(number not in trusted_numbers for number in reply_numbers):
+    trusted_numbers = _numbers(trusted_text)
+    if any(number not in trusted_numbers for number in _numbers(reply)):
         return GroundingResult(GroundingRejection.UNGROUNDED_NUMBER)
 
     return GroundingResult(None)
@@ -107,6 +108,21 @@ def check_reply_grounding(
 def _strip_link(link: str) -> str:
     """Return the link without trailing sentence punctuation, lowercased."""
     return link.rstrip(_TRAILING_PUNCTUATION).lower()
+
+
+def _numbers(text: str) -> set[str]:
+    """Return the text's numbers, with clock times written without a leading zero.
+
+    "08:00" and "8:00" are the same time, so either grounds the other; a "8" on its own
+    is still not grounded by the hour of "08:00".
+    """
+    numbers = set()
+    for number in _NUMBER.findall(_ascii_digits(text)):
+        if ":" in number:
+            hour, minute = number.split(":")
+            number = f"{int(hour)}:{minute}"
+        numbers.add(number)
+    return numbers
 
 
 def _ascii_digits(text: str) -> str:

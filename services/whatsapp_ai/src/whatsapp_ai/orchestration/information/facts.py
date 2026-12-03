@@ -142,6 +142,19 @@ def faq_facts(context: TurnContext) -> list[TrustedFact]:
     ] + studio_note_facts(context)
 
 
+def assistant_identity_fact(context: TurnContext) -> TrustedFact:
+    """Return the fact that the customer is talking to the studio's automated assistant.
+
+    Added to every written information answer, so "are you a real person?" gets a grounded
+    answer instead of a handoff.
+    """
+    return TrustedFact(
+        "assistant_identity",
+        f"The customer is chatting with {context.policy.display_name}'s automated "
+        "assistant, not a person.",
+    )
+
+
 def studio_note_facts(context: TurnContext) -> list[TrustedFact]:
     """Return the studio's own notes ("Extra things the AI should know") as one fact.
 

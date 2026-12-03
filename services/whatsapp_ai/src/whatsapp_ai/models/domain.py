@@ -222,6 +222,9 @@ class ConversationState(BaseModel):
     lead_interest: Intent | None = None
     # The sender answered the lead questions (or said NO), so they are not asked again.
     lead_capture_done: bool = False
+    # The last message was not understood and got a "say it another way" reply; a second
+    # one in a row goes to staff. Dropped by any other reply (idle state).
+    last_message_unclear: bool = False
     highest_state_version: int = 0
 
     def has_pending_choices(self, now: datetime) -> bool:

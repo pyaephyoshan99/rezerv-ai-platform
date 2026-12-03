@@ -78,14 +78,15 @@ def while_payment_pending(
 ) -> Decision:
     """Keep tracking a pending checkout after the message was handled as usual.
 
-    A message the AI could not place (it would go to staff as unsupported) gets the
-    "payment not received yet" reply instead. Otherwise see `with_checkout_tracked`.
+    A message the AI could not place (not understood: asked to say it another way, or
+    sent to staff as unsupported) gets the "payment not received yet" reply instead.
+    Otherwise see `with_checkout_tracked`.
     """
-    if (
+    not_placed = decision.kind is DecisionKind.REPLY or (
         decision.kind is DecisionKind.HANDOFF
         and decision.attention_reason is AttentionReason.UNSUPPORTED_REQUEST
-        and Intent.UNKNOWN in decision.intents
-    ):
+    )
+    if not_placed and tuple(decision.intents) == (Intent.UNKNOWN,):
         time = format_local_time(checkout.expires_at, context.policy.zone)
         body = localized(Copy.PAYMENT_PENDING, context.language, time=time)
         return context.reply(Intent.BUY_CREDITS, body, context.state)

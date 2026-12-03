@@ -25,8 +25,6 @@ pytestmark = pytest.mark.anyio
         ("complaint", AttentionReason.COMPLAINT),
         ("refund_request", AttentionReason.REFUND_REQUEST),
         ("medical_question", AttentionReason.MEDICAL_QUESTION),
-        ("unknown", AttentionReason.UNSUPPORTED_REQUEST),
-        ("made_up_intent", AttentionReason.UNSUPPORTED_REQUEST),
     ],
 )
 async def test_escalating_intents(harness: OrchestratorHarness, intent: str, reason) -> None:
@@ -35,6 +33,54 @@ async def test_escalating_intents(harness: OrchestratorHarness, intent: str, rea
     response = await harness.send("some text")
 
     assert response.attention_reason is reason
+    assert response.workflow_state is WorkflowState.HUMAN_HANDOFF
+
+
+@pytest.mark.parametrize("intent", ["unknown", "made_up_intent"])
+async def test_first_unclear_message_asks_to_say_it_another_way(
+    harness: OrchestratorHarness, intent: str
+) -> None:
+    harness.llm.classifications.append(classification(intent))
+
+    response = await harness.send("asdfgh")
+
+    assert response.attention_reason is None
+    assert response.intents == [Intent.UNKNOWN]
+    assert english(Copy.MESSAGE_NOT_UNDERSTOOD) in response.response.text
+    assert response.workflow_state is not WorkflowState.HUMAN_HANDOFF
+
+
+async def test_second_unclear_message_in_a_row_goes_to_staff(harness: OrchestratorHarness) -> None:
+    harness.llm.classifications.extend([classification("unknown"), classification("unknown")])
+
+    await harness.send("asdfgh")
+    response = await harness.send("qwerty")
+
+    assert response.attention_reason is AttentionReason.UNSUPPORTED_REQUEST
+    assert response.workflow_state is WorkflowState.HUMAN_HANDOFF
+
+
+async def test_an_understood_message_resets_the_second_chance(
+    harness: OrchestratorHarness,
+) -> None:
+    harness.llm.classifications.extend(
+        [classification("unknown"), classification("greeting"), classification("unknown")]
+    )
+
+    await harness.send("asdfgh")
+    await harness.send("hello")
+    response = await harness.send("qwerty")
+
+    assert response.attention_reason is None
+    assert english(Copy.MESSAGE_NOT_UNDERSTOOD) in response.response.text
+
+
+async def test_unclear_upset_message_goes_to_staff_at_once(harness: OrchestratorHarness) -> None:
+    harness.llm.classifications.append(classification("unknown", sentiment="negative"))
+
+    response = await harness.send("ugh!!!")
+
+    assert response.attention_reason is AttentionReason.UNSUPPORTED_REQUEST
     assert response.workflow_state is WorkflowState.HUMAN_HANDOFF
 
 
