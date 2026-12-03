@@ -4,12 +4,13 @@ A message may ask one question or several ("when do you open and how many spots 
 left?"). Several questions get one reply, written by the LLM from the facts of every
 topic (facts.py), so a message costs one reply call however many it asks.
 
-One question alone keeps its own behavior: availability and the credit balance are
-answered with fixed text without the LLM. When the requested date, time or class has
-nothing (or the date is unusable, for example beyond the booking horizon), schedule and
-availability list the upcoming classes instead, under a short LLM-written line saying the
-request had no match. When no relevant fact exists, or the written reply fails
-grounding, the customer is handed to staff instead of being given a guess.
+One question alone keeps its own behavior: availability, the credit balance and the
+customer's own bookings are answered with fixed text without the LLM. When the
+requested date, time or class has nothing (or the date is unusable, for example beyond
+the booking horizon), schedule and availability list the upcoming classes instead, under
+a short LLM-written line saying the request had no match. When no relevant fact exists,
+or the written reply fails grounding, the customer is handed to staff instead of being
+given a guess.
 """
 
 import asyncio
@@ -30,7 +31,8 @@ from whatsapp_ai.orchestration.class_search import (
     other_upcoming_classes,
     upcoming_schedule,
 )
-from whatsapp_ai.orchestration.formatting import format_occurrence
+from whatsapp_ai.orchestration.formatting import format_booking, format_occurrence
+from whatsapp_ai.orchestration.information.bookings import upcoming_bookings
 from whatsapp_ai.orchestration.information.facts import (
     collect_facts,
     schedule_facts,
@@ -83,6 +85,8 @@ class InformationAnswers:
             return await _answer_availability(context, details)
         if intent is Intent.CREDIT_BALANCE:
             return await _answer_credit_balance(context)
+        if intent is Intent.MY_BOOKINGS:
+            return await _answer_my_bookings(context)
         facts = await collect_facts(context, intent, details)
         return await self._grounded_reply(context, (intent,), facts)
 
@@ -185,6 +189,23 @@ async def _answer_credit_balance(context: TurnContext) -> Decision:
     )
     body = localized(Copy.CREDITS_LEFT, context.language, credits=str(balance.credits))
     return context.reply(Intent.CREDIT_BALANCE, body)
+
+
+async def _answer_my_bookings(context: TurnContext) -> Decision:
+    """Answer "which classes did I book?" with fixed text from list_customer_bookings.
+
+    Bookings are personal, so an unverified sender is handed to staff (lead_pending).
+    """
+    if not context.is_verified_customer:
+        return context.handoff(AttentionReason.LEAD_PENDING, Intent.MY_BOOKINGS)
+    bookings = await upcoming_bookings(context)
+    if not bookings:
+        body = localized(Copy.NO_UPCOMING_BOOKINGS, context.language)
+        return context.reply(Intent.MY_BOOKINGS, body)
+    zone = context.policy.zone
+    lines = "\n".join(format_booking(booking, context.language, zone) for booking in bookings)
+    body = localized(Copy.MY_BOOKINGS, context.language, bookings=lines)
+    return context.reply(Intent.MY_BOOKINGS, body)
 
 
 def describe_availability(availability: Availability, context: TurnContext) -> str:

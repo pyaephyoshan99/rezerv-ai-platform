@@ -71,6 +71,7 @@ class Node(StrEnum):
     MENU_SELECTION = "menu_selection"
     # Fixed replies and handoffs.
     GREETING = "greeting"
+    THANK_YOU = "thank_you"
     INTENT_HANDOFF = "intent_handoff"
     INFORMATION_NOT_SHARED = "information_not_shared"
     CHOICE_NOT_UNDERSTOOD = "choice_not_understood"
@@ -236,6 +237,12 @@ class ConversationNodes:
         """Decide the fixed greeting reply."""
         context = state["context"]
         return decided(context.reply(Intent.GREETING, localized(Copy.GREETING, context.language)))
+
+    async def thank_you(self, state: TurnState) -> TurnUpdate:
+        """Decide the fixed reply to a message that only says thanks (no staff needed)."""
+        context = state["context"]
+        body = localized(Copy.THANK_YOU, context.language)
+        return decided(context.reply(Intent.THANK_YOU, body))
 
     async def intent_handoff(self, state: TurnState) -> TurnUpdate:
         """Decide a handoff for an intent the AI does not handle.

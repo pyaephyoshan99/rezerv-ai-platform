@@ -129,7 +129,11 @@ async def test_a_request_without_a_class_keeps_the_intent_as_interest(tmp_path: 
 
 @pytest.mark.parametrize(
     ("intent", "text"),
-    [("credit_balance", "How many credits do I have?"), ("cancel_class", "Cancel my booking")],
+    [
+        ("credit_balance", "How many credits do I have?"),
+        ("cancel_class", "Cancel my booking"),
+        ("my_bookings", "Which classes did I book?"),
+    ],
 )
 async def test_a_question_about_an_existing_account_goes_straight_to_staff(
     tmp_path: Path, intent: str, text: str

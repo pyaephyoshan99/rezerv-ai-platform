@@ -31,6 +31,7 @@ INFORMATION_INTENTS = frozenset(
         Intent.PRICING,
         Intent.MEMBERSHIP_INFO,
         Intent.CREDIT_BALANCE,
+        Intent.MY_BOOKINGS,
     }
 )
 

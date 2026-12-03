@@ -8,8 +8,8 @@ from pathlib import Path
 
 _PROMPTS_DIRECTORY = Path(__file__).parent / "prompts"
 
-CLASSIFICATION_PROMPT = "classification_v7"
-REPLY_GENERATION_PROMPT = "reply_generation_v8"
+CLASSIFICATION_PROMPT = "classification_v9"
+REPLY_GENERATION_PROMPT = "reply_generation_v9"
 COPY_TRANSLATION_PROMPT = "copy_translation_v1"
 
 

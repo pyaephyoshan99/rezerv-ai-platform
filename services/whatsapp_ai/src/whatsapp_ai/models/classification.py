@@ -109,14 +109,17 @@ def interpret_classification(output: dict[str, Any]) -> ClassificationResult:
 def narrow_intents(values: list[str]) -> tuple[Intent, ...]:
     """Return the allow-listed intents in order, without duplicates, never empty.
 
-    Unknown values are dropped. A greeting or "unknown" alongside a real request is
-    dropped too, since the request is what needs an answer; nothing usable is (UNKNOWN,).
+    Unknown values are dropped. A greeting, a thank-you or "unknown" alongside a real
+    request is dropped too, since the request is what needs an answer; nothing usable is
+    (UNKNOWN,).
     """
     intents = tuple(
         dict.fromkeys(intent for value in values if (intent := _parse_enum(Intent, value)))
     )
     requests = tuple(
-        intent for intent in intents if intent not in (Intent.GREETING, Intent.UNKNOWN)
+        intent
+        for intent in intents
+        if intent not in (Intent.GREETING, Intent.THANK_YOU, Intent.UNKNOWN)
     )
     if requests:
         return requests

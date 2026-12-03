@@ -69,11 +69,13 @@ class Intent(StrEnum):
     """What a customer message asks for, as classified by the model and narrowed to this list."""
 
     GREETING = "greeting"
+    THANK_YOU = "thank_you"
     FAQ = "faq"
     CLASS_SCHEDULE = "class_schedule"
     CLASS_AVAILABILITY = "class_availability"
     BOOK_CLASS = "book_class"
     CANCEL_CLASS = "cancel_class"
+    MY_BOOKINGS = "my_bookings"
     BUY_CREDITS = "buy_credits"
     CREDIT_BALANCE = "credit_balance"
     MEMBERSHIP_INFO = "membership_info"

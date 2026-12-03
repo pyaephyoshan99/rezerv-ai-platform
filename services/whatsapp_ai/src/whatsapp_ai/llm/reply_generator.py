@@ -53,25 +53,54 @@ class ReplyRequest:
     recent_messages: list[HistoryMessage]
 
 
-class GroundedReplyGenerator:
-    """Writes a reply with the LLM and keeps it only if the grounding guard accepts it."""
+@dataclass(frozen=True)
+class ReplyDraft:
+    """What the model wrote and whether it may be sent.
 
-    def __init__(self, llm_client: LLMClient) -> None:
+    `text` is None when the model gave no usable output; `rejection` says why the draft
+    may not be sent ("unusable" or a grounding rejection), and is None when it may.
+    """
+
+    text: str | None
+    rejection: str | None
+
+    @property
+    def is_accepted(self) -> bool:
+        """Whether the draft passed every check and may be sent."""
+        return self.rejection is None
+
+
+class GroundedReplyGenerator:
+    """Writes a reply with the LLM and keeps it only if the grounding guard accepts it.
+
+    Args:
+        llm_client: The model client.
+        prompt_name: The versioned reply prompt; the reply evaluation passes an older one
+            to compare versions.
+    """
+
+    def __init__(self, llm_client: LLMClient, prompt_name: str = REPLY_GENERATION_PROMPT) -> None:
         self._llm_client = llm_client
+        self._prompt_name = prompt_name
 
     async def generate(self, request: ReplyRequest) -> str | None:
         """Return an accepted reply, or None when generation or grounding fails."""
+        draft = await self.draft(request)
+        return draft.text if draft.is_accepted else None
+
+    async def draft(self, request: ReplyRequest) -> ReplyDraft:
+        """Write a reply and check its grounding; logs why a draft is not usable."""
         try:
             output = await self._llm_client.complete_json(
                 purpose="reply_generation",
-                system_prompt=load_prompt(REPLY_GENERATION_PROMPT),
+                system_prompt=load_prompt(self._prompt_name),
                 user_content=_build_user_content(request),
                 output_schema=REPLY_SCHEMA,
             )
             generated = RawGeneratedReply.model_validate(output)
         except (LLMError, ValidationError):
             logger.info("generated_reply_unusable", extra=log_fields(intents=_names(request)))
-            return None
+            return ReplyDraft(text=None, rejection="unusable")
 
         reply = generated.reply.strip()
         grounding = check_reply_grounding(
@@ -87,8 +116,8 @@ class GroundedReplyGenerator:
                 "generated_reply_rejected",
                 extra=log_fields(intents=_names(request), reason=grounding.rejection),
             )
-            return None
-        return reply
+            return ReplyDraft(text=reply, rejection=str(grounding.rejection))
+        return ReplyDraft(text=reply, rejection=None)
 
 
 def _names(request: ReplyRequest) -> str:

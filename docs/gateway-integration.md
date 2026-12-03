@@ -1,7 +1,7 @@
 # Gateway Integration Guide
 
 For: the Rezerv messaging gateway (.NET) team. From: the WhatsApp AI team. Updated
-2026-12-01.
+2026-12-03 (typing indicator, hand-back, new intents).
 
 The WhatsApp AI answers studio **customers** on WhatsApp. It never talks to Meta and
 never sends a message. The gateway receives each customer message, asks the AI for a
@@ -80,6 +80,15 @@ never sent to us.
    and no `rezerv_customer_id`. The AI may then save them as a lead (section 7). The AI
    never sees the phone number, so Rezerv or the gateway attaches it to the lead by
    `external_id`.
+9. **No typing indicator while staff own the chat.** Show "typing…" only when the AI
+   may answer. While `human_takeover` is true or the AI is paused, the AI stays silent
+   (section 6), and the indicator would keep spinning with no reply until WhatsApp
+   drops it. When we do return `no_action`, stop the indicator at once.
+10. **Hand-back to the AI** is yours to decide, and raises `state_version` (rule 3).
+    Until it happens, the AI stays silent in that chat, so a handoff nobody closes
+    (staff forget, or it happens at night) leaves the customer with no AI replies at
+    all. We suggest both a staff "Hand back to AI" action and an automatic hand-back
+    after a quiet period (question 14).
 
 Rules 6 and 7 are from [ai-agent-settings.md](ai-agent-settings.md) section 2.
 
@@ -104,7 +113,7 @@ Always `200` with one JSON body, unless the request itself is wrong (section 8).
 | `needs_attention`, `requires_human`, `attention_reason` | The chat needs a person, and why: `human_requested`, `complaint`, `refund_request`, `membership_freeze`, `payment_problem`, `medical_question`, `negative_sentiment`, `suspected_prompt_injection`, `unsupported_request`, `tool_failure`, `lead_pending` | Put the chat in the Need Attention queue with the reason, and give it to staff (`human_takeover`). The text still goes to the customer ("our team will reply") |
 | `suppression_reason` | Why we stayed silent (section 6) | Log it. Do not retry |
 | `state_version` | The version our decision saw | Drop the reply if ownership changed since (your final veto) |
-| `intents` | Every intent we found, the one we acted on first (`["book_class", "pricing"]`), `[]` for commands and menus | Analytics and the inbox label. **A list since 2026-11-20** (was `intent`) |
+| `intents` | Every intent we found, the one we acted on first (`["book_class", "pricing"]`), `[]` for commands and menus. Full list in [api-contract.md](api-contract.md); **new on 2026-12-03:** `my_bookings` ("which classes did I book?") and `thank_you` (a message that only says thanks) | Analytics and the inbox label. **A list since 2026-11-20** (was `intent`). Accept intents you do not know yet: new ones are added over time |
 | `language` | The customer's language (`en`, `th`, `zh`...) | Inbox display, staff replies in the same language |
 | `workflow_state` | Where the chat is: `idle`, `awaiting_booking_confirmation`, `awaiting_lead_name`... | Display only; we keep the real state |
 | `ai_generated`, `disclosure_required`, `marker_preference` | Whether the AI wrote it, whether it carries the AI disclosure, and the studio's AI marker | Mark AI messages in the inbox |
@@ -215,5 +224,6 @@ or confirmation is open (menus 15 minutes, workflow choices 10 minutes).
 | 11 | For a lead, who attaches the phone number to the lead, Rezerv or the gateway, by `external_id`? | |
 | 12 | Deleting a chat's AI state on request: is an operator command inside our container enough, or do you need to trigger it (D-17)? | |
 | 13 | When can we test end to end on staging with a test WhatsApp number? | |
+| 14 | How does a chat go back to the AI after a handoff: a staff action, automatically after a quiet period (how long, and per studio?), or both (section 3, rule 10)? | |
 
 D-06 to D-17 are in [decisions-and-open-questions.md](decisions-and-open-questions.md).

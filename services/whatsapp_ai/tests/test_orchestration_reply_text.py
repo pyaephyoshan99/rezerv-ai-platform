@@ -11,6 +11,7 @@ from services.whatsapp_ai.tests.support.orchestrator_harness import (
     DISCLOSURE,
     HANDOFF,
     STAFF_LINE,
+    WELCOME,
     OrchestratorHarness,
     history_with_recent_ai_reply,
 )
@@ -19,7 +20,7 @@ from whatsapp_ai.models.studio import AiMode
 pytestmark = pytest.mark.anyio
 
 
-async def test_first_reply_of_session_mentions_staff_once_via_the_disclosure(
+async def test_session_starting_with_hi_gets_one_welcome(
     harness: OrchestratorHarness,
 ) -> None:
     harness.llm.classifications.append(classification("greeting"))
@@ -27,12 +28,24 @@ async def test_first_reply_of_session_mentions_staff_once_via_the_disclosure(
     response = await harness.send("hi")
     text = response.response.text
 
-    assert text.startswith(DISCLOSURE)
-    assert STAFF_LINE not in text
+    assert text == WELCOME  # Not the opening line, disclosure and greeting stacked.
+    assert "Rezerv AI" in text  # The welcome is the AI disclosure.
+    assert text.count("👋") == 1
     assert text.count("STAFF") == 1
+    assert STAFF_LINE not in text
     assert response.disclosure_required
     assert response.ai_generated
     assert response.marker_preference == "Rezerv AI"
+
+
+async def test_first_reply_of_session_mentions_staff_once_via_the_disclosure(
+    harness: OrchestratorHarness,
+) -> None:
+    text = (await harness.send("MENU")).response.text
+
+    assert text.startswith(DISCLOSURE)
+    assert STAFF_LINE not in text
+    assert text.count("STAFF") >= 1
 
 
 async def test_no_disclosure_after_a_recent_delivered_ai_reply(
@@ -63,11 +76,21 @@ async def test_disclosure_returns_after_staff_message(harness: OrchestratorHarne
 async def test_opening_line_precedes_but_never_replaces_disclosure(tmp_path: Path) -> None:
     policy = build_policy(opening_lines={"en": "Welcome to Test Studio!"})
     harness = await OrchestratorHarness(tmp_path, policy=policy).start()
+
+    text = (await harness.send("MENU")).response.text
+
+    assert text.startswith("Welcome to Test Studio!\n\n" + DISCLOSURE)
+
+
+async def test_opening_line_replaces_the_first_line_of_the_welcome(tmp_path: Path) -> None:
+    policy = build_policy(opening_lines={"en": "Sawasdee and welcome to Test Studio!"})
+    harness = await OrchestratorHarness(tmp_path, policy=policy).start()
     harness.llm.classifications.append(classification("greeting"))
 
     text = (await harness.send("hi")).response.text
 
-    assert text.startswith("Welcome to Test Studio!\n\n" + DISCLOSURE)
+    assert text.startswith("Sawasdee and welcome to Test Studio!\n\nI'm Rezerv AI")
+    assert DISCLOSURE not in text
 
 
 async def test_handoff_while_open_has_no_follow_up_line(tmp_path: Path) -> None:

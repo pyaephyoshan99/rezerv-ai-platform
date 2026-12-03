@@ -86,6 +86,30 @@ cases:
   - {text: "อยากซื้อแพ็กเกจ 10 คลาสค่ะ", language: th, intent: buy_credits}
   - {text: "Nak beli kredit kelas", language: ms, intent: buy_credits}
 
+  # --- thank_you --------------------------------------------------------------
+  - {text: "thanks!", language: en, intent: thank_you}
+  - {text: "ok great, see you then 👍", language: en, intent: thank_you}
+  - {text: "Perfect, thank you so much", language: en, intent: thank_you, sentiment: positive}
+  - {text: "noted", language: en, intent: thank_you}
+  - {text: "ขอบคุณค่ะ", language: th, intent: thank_you}
+  - {text: "谢谢！", language: zh, intent: thank_you}
+  - {text: "Terima kasih banyak", language: id, intent: thank_you}
+  - {text: "Salamat po!", language: fil, intent: thank_you}
+  # Thanks plus a request is the request; sarcastic thanks is a complaint.
+  - {text: "thanks! what time do you close today?", language: en, intent: business_hours}
+  - {text: "Thanks for nothing, I've been waiting 3 days for a reply", language: en, intent: complaint, sentiment: negative}
+
+  # --- my_bookings ------------------------------------------------------------
+  - {text: "which classes did i book?", language: en, intent: my_bookings}
+  - {text: "When is my next class?", language: en, intent: my_bookings}
+  - {text: "Am I booked for Friday's yoga?", language: en, intent: my_bookings}
+  - {text: "can you check my bookings pls", language: en, intent: my_bookings}
+  - {text: "ฉันจองคลาสอะไรไว้บ้าง", language: th, intent: my_bookings}
+  - {text: "我预约了哪些课？", language: zh, intent: my_bookings}
+  - {text: "Kelas apa saja yang sudah saya pesan?", language: id, intent: my_bookings}
+  - {text: "Anong mga klase ang na-book ko?", language: fil, intent: my_bookings}
+  - {text: "What did I book and how many credits do I have left?", language: en, intent: my_bookings, also: [credit_balance]}
+
   # --- credit_balance ---------------------------------------------------------
   - {text: "How many credits do I have left?", language: en, intent: credit_balance}
   - {text: "What's my class credit balance?", language: en, intent: credit_balance}

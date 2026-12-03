@@ -15,7 +15,11 @@ async def test_indonesian_customer_gets_indonesian_fixed_text(harness: Orchestra
     response = await harness.send("Halo, selamat malam")
 
     assert response.language == "id"
-    assert response.response.text.startswith(localized(Copy.DISCLOSURE, "id", studio="Test Studio"))
+    assert response.response.text.startswith(
+        localized(Copy.WELCOME_LINE, "id", studio="Test Studio")
+        + "\n\n"
+        + localized(Copy.WELCOME, "id")
+    )
     assert localized(Copy.STAFF_INSTRUCTION, "id") not in response.response.text
 
 

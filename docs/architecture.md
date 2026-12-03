@@ -113,7 +113,7 @@ Rezerv dashboard sets them; the contract is [ai-agent-settings.md](ai-agent-sett
 | `allowed_actions` | Each workflow's blocker, the main menu; `lead_capture` turns the new-lead flow on (`workflows/leads.py`, with `ENABLE_LEAD_CAPTURE`) |
 | `handover_when_upset` | `intent_rules.escalation_reason` |
 | `reply_language` (`client`, `english`) | `orchestrator.py` and `TurnContext.with_language` |
-| `tone` (`friendly`, `professional`, `short_and_simple`) | The reply-writing prompt (`reply_generation_v8`) |
+| `tone` (`friendly`, `professional`, `short_and_simple`) | The reply-writing prompt (`reply_generation_v9`) |
 | `extra_knowledge` | A studio fact with FAQ and location answers (`information/facts.py`) |
 | `privacy_url` | The privacy line under the new-lead consent question (`workflows/leads.py`) |
 
@@ -202,7 +202,7 @@ Other language safeguards:
 |---|---|---|
 | Input | request models, normalization, injection guard | Text only, size limits, normalized text, attacks handed to staff before any model call |
 | Decision | conversation graph edges, workflows | Fixed intent and operation allow-lists; verification, studio permissions and feature flags checked in code; model output never grants authority |
-| Output | grounding guard, response builder | Replies must cite provided facts, match the language, and contain no unknown links, emails or numbers; disclosure, STAFF line and handoffs are fixed copy |
+| Output | grounding guard, response builder | Replies must cite provided facts, match the language, and contain no unknown links, emails or numbers (every number, single digits included); disclosure, STAFF line and handoffs are fixed copy |
 | Tools | MCP client | Only tools in the reviewed approved-tools snapshot; each call needs the tool verified unchanged in the server's catalog within `MCP_CATALOG_CACHE_SECONDS`, or it fails closed before anything is sent |
 | Action | workflows | Bookings, cancellations and checkouts need a verified customer, studio permission, feature flag, pending confirmation, revalidation, idempotency key and a confirmed backend result. The new-lead writes (`create_lead`, `update_lead`) are the only ones for unverified senders: they need the studio's `lead_capture` action, `ENABLE_LEAD_CAPTURE`, an audience other than `members_only` and the sender's YES to the consent question; the AI never stores or repeats the name or email |
 

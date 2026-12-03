@@ -15,6 +15,7 @@ from whatsapp_ai.models.domain import AttentionReason, ChoicePurpose, Intent, Wo
 from whatsapp_ai.models.studio import AllowedAction
 from whatsapp_ai.orchestration.class_search import no_match_fact
 from whatsapp_ai.orchestration.formatting import format_booking, yes_no_choices
+from whatsapp_ai.orchestration.information.bookings import upcoming_bookings
 from whatsapp_ai.orchestration.turn_context import MAX_OFFERED_CHOICES, TurnContext
 from whatsapp_ai.orchestration.workflows.credits import with_credits_left
 
@@ -63,7 +64,7 @@ async def start_cancellation(context: TurnContext, details: ExtractedDetails) ->
     """
     if blocker := cancellation_blocker(context):
         return context.handoff(blocker, INTENT)
-    upcoming = await _upcoming_bookings(context)
+    upcoming = await upcoming_bookings(context)
     named = _bookings_matching_details(upcoming, context, details)
     matching = [booking for booking in named if booking.is_cancellable]
     if len(matching) == 1:
@@ -193,29 +194,9 @@ def decline_cancellation(context: TurnContext) -> Decision:
     return context.reply(INTENT, localized(Copy.CANCELLATION_NOT_MADE, context.language))
 
 
-async def _upcoming_bookings(context: TurnContext) -> list[CustomerBooking]:
-    """Return this customer's future bookings at this studio, earliest first.
-
-    Includes bookings that can no longer be cancelled, so a named one can be explained.
-    """
-    bookings = await context.business_tools.list_customer_bookings(
-        context.studio_id, context.customer_id
-    )
-    return sorted(
-        (
-            booking
-            for booking in bookings
-            if booking.starts_at > context.now
-            and booking.studio_id == context.studio_id
-            and booking.customer_id == context.customer_id
-        ),
-        key=lambda booking: booking.starts_at,
-    )
-
-
 async def _find_upcoming_booking(context: TurnContext, booking_id: str) -> CustomerBooking | None:
     """Return the customer's upcoming booking with this id (cancellable or not), else None."""
-    for booking in await _upcoming_bookings(context):
+    for booking in await upcoming_bookings(context):
         if booking.booking_id == booking_id:
             return booking
     return None

@@ -143,6 +143,31 @@ def test_customer_supplied_number_is_not_grounding() -> None:
     assert result.rejection is GroundingRejection.UNGROUNDED_NUMBER
 
 
+SPOTS = TrustedFact("spots", "Yoga Flow on Friday 4 Dec 09:00: 3 spots left")
+
+
+def check_spots(reply: str):
+    """Check a reply grounded in the spots-left fact."""
+    return check_reply_grounding(
+        reply, ["spots"], [SPOTS], Language.ENGLISH, customer_text="", declared_language="en"
+    )
+
+
+def test_grounded_single_digit_is_accepted() -> None:
+    assert check_spots("Yoga Flow on Friday 4 Dec 09:00 has 3 spots left.").is_accepted
+
+
+def test_invented_single_digit_is_rejected() -> None:
+    result = check_spots("Yoga Flow on Friday 4 Dec 09:00 has 5 spots left.")
+    assert result.rejection is GroundingRejection.UNGROUNDED_NUMBER
+
+
+def test_digit_inside_a_longer_number_does_not_ground_it() -> None:
+    # "5" is inside "25.00" but is not a number of its own there.
+    result = check("Only 5 SGD today.", fact_ids=("price_drop_in",))
+    assert result.rejection is GroundingRejection.UNGROUNDED_NUMBER
+
+
 def test_localized_digits_are_compared_as_numbers() -> None:
     thai_reply = "วันเสาร์เปิด ๐๘:๐๐"
     assert check(thai_reply, language=Language.THAI).is_accepted

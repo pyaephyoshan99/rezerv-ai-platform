@@ -15,13 +15,15 @@ from whatsapp_ai.models.business import (
     TrustedFact,
 )
 from whatsapp_ai.models.classification import ExtractedDetails
-from whatsapp_ai.models.domain import Intent
+from whatsapp_ai.models.domain import Intent, Language
 from whatsapp_ai.orchestration.business_hours import describe_weekly_hours, is_open
 from whatsapp_ai.orchestration.class_search import (
     check_availabilities,
     find_requested_classes,
     upcoming_schedule,
 )
+from whatsapp_ai.orchestration.formatting import format_booking
+from whatsapp_ai.orchestration.information.bookings import upcoming_bookings
 from whatsapp_ai.orchestration.turn_context import TurnContext
 
 # The business operations each information topic needs; studio-policy topics need none.
@@ -34,6 +36,7 @@ REQUIRED_OPERATIONS: dict[Intent, tuple[BusinessOperation, ...]] = {
     Intent.PRICING: (BusinessOperation.GET_PRICING,),
     Intent.MEMBERSHIP_INFO: (BusinessOperation.LIST_MEMBERSHIPS,),
     Intent.CREDIT_BALANCE: (BusinessOperation.GET_CREDIT_BALANCE,),
+    Intent.MY_BOOKINGS: (BusinessOperation.LIST_CUSTOMER_BOOKINGS,),
 }
 
 MAX_SCHEDULE_FACTS = 20
@@ -77,6 +80,8 @@ async def collect_facts(
             return await _membership_facts(context)
         case Intent.CREDIT_BALANCE:
             return await _credit_balance_facts(context)
+        case Intent.MY_BOOKINGS:
+            return await _my_bookings_facts(context)
         case _:
             raise ValueError(f"{intent.value} is not an information intent")
 
@@ -236,6 +241,23 @@ async def _credit_balance_facts(context: TurnContext) -> list[TrustedFact]:
         context.studio_id, context.customer_id
     )
     return [TrustedFact("credits", f"The customer has {balance.credits} class credits.")]
+
+
+async def _my_bookings_facts(context: TurnContext) -> list[TrustedFact]:
+    """Return the customer's upcoming bookings; only a verified customer gets them."""
+    if not context.is_verified_customer:
+        return []
+    bookings = await upcoming_bookings(context)
+    if not bookings:
+        return [TrustedFact("bookings_none", "The customer has no upcoming bookings.")]
+    zone = context.policy.zone
+    return [
+        TrustedFact(
+            f"booking_{index}",
+            "The customer is booked for: " + format_booking(booking, Language.ENGLISH, zone),
+        )
+        for index, booking in enumerate(bookings)
+    ]
 
 
 def _date_not_usable_fact(context: TurnContext) -> TrustedFact:

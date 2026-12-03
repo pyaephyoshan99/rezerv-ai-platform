@@ -1,7 +1,7 @@
 # What the WhatsApp AI Needs from the Rezerv MCP Server
 
 For: the Rezerv MCP developer. From: the WhatsApp AI team. Date: 2026-11-27, updated
-2026-12-01 (new leads).
+2026-12-01 (new leads), 2026-12-03 (customer bookings).
 
 The WhatsApp AI answers studio **customers** on WhatsApp: it answers questions and books,
 cancels and sells packages for them. It reads and changes Rezerv data only through the
@@ -51,7 +51,7 @@ for us. We can adapt to other names if you prefer: say which.
 | `check_availability` | Spots left and whether one session can still be booked | `get_class_session` (also returns the **attendee roster**) | A capacity-only answer (spots left, bookable or not) **without the roster** |
 | `check_booking_eligibility` | Can this customer book this session: credits or membership, booking window, already booked | none | **New tool**: yes or no, the reason, and the credits needed and available |
 | `create_booking` | Book after the customer says YES | none | **New write tool** (rules in section 3) |
-| `list_customer_bookings` | The customer's upcoming bookings that can be cancelled | `list_class_bookings` (by customer) | Confirm it can return only cancellable future bookings, with the cancellation terms (late-cancel fee or credit lost) |
+| `list_customer_bookings` | **All** the customer's upcoming bookings, each marked cancellable or not: answers "which classes did I book?" and starts a cancellation | `list_class_bookings` (by customer) | Confirm it returns every upcoming booking of that customer only, with `is_cancellable` and the cancellation terms (late-cancel fee or credit lost) on each |
 | `cancel_booking` | Cancel after the customer says YES | none | **New write tool**; return whether a fee applied or a credit was kept |
 | `get_credit_balance` | Credits the customer can use to book | `list_customer_packages`, `list_membership_credit_periods` | One number "credits available to book", or tell us how to compute it from the two |
 | `list_memberships` (ours lists prices) | Memberships the studio sells, with prices | `list_pricing_catalog` (your `list_memberships` lists customers' memberships) | Confirm `list_pricing_catalog` gives sellable memberships with prices and currency |

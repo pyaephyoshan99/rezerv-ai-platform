@@ -62,6 +62,25 @@ messages:
     id: Saya akan meminta tim kami untuk menindaklanjuti saat mereka tersedia.
     ms: Saya akan meminta pasukan kami membuat susulan apabila mereka ada.
     fil: Hihilingin ko sa aming team na sumagot kapag available na sila.
+  # A session that starts with a greeting gets one welcome message instead of the opening
+  # line, the disclosure and the greeting: welcome_line (or the studio's own opening line)
+  # and then welcome, which includes the AI disclosure.
+  welcome_line:
+    en: "Hi! 👋 Welcome to {studio}!"
+    th: "สวัสดีค่ะ/ครับ! 👋 ยินดีต้อนรับสู่ {studio}!"
+    zh: "您好！👋 欢迎来到 {studio}！"
+    ja: "こんにちは！👋 {studio} へようこそ！"
+    id: "Halo! 👋 Selamat datang di {studio}!"
+    ms: "Hai! 👋 Selamat datang ke {studio}!"
+    fil: "Hi! 👋 Welcome sa {studio}!"
+  welcome:
+    en: "I'm Rezerv AI, the studio's virtual assistant. I can help you find classes, check the schedule, book a spot, or answer questions about memberships. How can I help you today?\n\nType MENU to see your options, or STAFF to chat with our team."
+    th: "ฉันคือ Rezerv AI ผู้ช่วยเสมือนของสตูดิโอ ช่วยคุณค้นหาคลาส ดูตารางเรียน จองที่ หรือตอบคำถามเกี่ยวกับสมาชิกได้ วันนี้ให้ช่วยอะไรดีคะ/ครับ?\n\nพิมพ์ MENU เพื่อดูตัวเลือก หรือ STAFF เพื่อคุยกับทีมงาน"
+    zh: "我是 Rezerv AI，工作室的虚拟助手。我可以帮您查找课程、查看课表、预约名额，或解答会员相关问题。今天有什么可以帮您？\n\n回复 MENU 查看选项，或回复 STAFF 与工作人员沟通。"
+    ja: "スタジオのバーチャルアシスタント、Rezerv AI です。クラス探し、スケジュールの確認、ご予約、会員プランに関するご質問をお手伝いします。今日はどのようなご用件でしょうか？\n\nMENU と入力すると選択肢を、STAFF と入力するとスタッフとのチャットをご利用いただけます。"
+    id: "Saya Rezerv AI, asisten virtual studio. Saya bisa membantu Anda mencari kelas, melihat jadwal, memesan tempat, atau menjawab pertanyaan tentang keanggotaan. Ada yang bisa saya bantu hari ini?\n\nKetik MENU untuk melihat pilihan, atau STAFF untuk berbicara dengan tim kami."
+    ms: "Saya Rezerv AI, pembantu maya studio. Saya boleh bantu anda mencari kelas, menyemak jadual, membuat tempahan, atau menjawab soalan tentang keahlian. Ada apa yang boleh saya bantu hari ini?\n\nTaip MENU untuk melihat pilihan, atau STAFF untuk berbual dengan pasukan kami."
+    fil: "Ako si Rezerv AI, ang virtual assistant ng studio. Matutulungan kitang maghanap ng klase, tingnan ang schedule, mag-book, o sagutin ang mga tanong tungkol sa membership. Paano kita matutulungan ngayon?\n\nI-type ang MENU para makita ang mga opsyon, o STAFF para makipag-usap sa aming team."
   greeting:
     en: Hey there! 👋 How can I help you today? Ask me about classes, bookings, or memberships, or type MENU to explore your options.
     th: สวัสดีค่ะ/ครับ! 👋 วันนี้ให้ช่วยเรื่องอะไรดีคะ/ครับ? ถามเกี่ยวกับคลาส การจอง หรือสมาชิกได้เลย หรือพิมพ์ MENU เพื่อดูตัวเลือก
@@ -70,6 +89,14 @@ messages:
     id: Hai! 👋 Ada yang bisa saya bantu hari ini? Tanyakan tentang kelas, pemesanan, atau keanggotaan, atau ketik MENU untuk melihat pilihan.
     ms: Hai! 👋 Ada yang boleh saya bantu hari ini? Tanya tentang kelas, tempahan atau keahlian, atau taip MENU untuk melihat pilihan.
     fil: Hi! 👋 Paano kita matutulungan ngayon? Puwede kang magtanong tungkol sa mga klase, booking, o membership, o i-type ang MENU para makita ang mga opsyon.
+  thank_you:
+    en: You're welcome! 😊 Just send a message if you need anything else.
+    th: ยินดีค่ะ/ครับ! 😊 หากต้องการความช่วยเหลือเพิ่มเติม ส่งข้อความมาได้เลย
+    zh: 不客气！😊 如果还需要什么帮助，随时发消息给我们。
+    ja: どういたしまして！😊 ほかにご用があれば、いつでもメッセージをお送りください。
+    id: Sama-sama! 😊 Kirim pesan saja kalau butuh bantuan lainnya.
+    ms: Sama-sama! 😊 Hantar mesej sahaja jika perlukan apa-apa lagi.
+    fil: Walang anuman! 😊 Mag-message lang kung may kailangan ka pa.
   menu_header:
     en: 'What would you like to do today? 😊'
     th: 'วันนี้คุณอยากทำอะไรดีคะ/ครับ? 😊'
@@ -356,6 +383,22 @@ messages:
     en: We haven't received your payment yet. Please finish it with the link I sent, which is valid until {time}, then send me a message.
   credits_left:
     en: "Your credits: {credits}"
+  my_bookings:
+    en: "Here are your upcoming bookings:\n{bookings}"
+    th: "การจองที่กำลังจะมาถึงของคุณ:\n{bookings}"
+    zh: "您即将上的课程预约：\n{bookings}"
+    ja: "今後のご予約はこちらです：\n{bookings}"
+    id: "Berikut pemesanan Anda yang akan datang:\n{bookings}"
+    ms: "Berikut tempahan anda yang akan datang:\n{bookings}"
+    fil: "Narito ang iyong mga paparating na booking:\n{bookings}"
+  no_upcoming_bookings:
+    en: You don't have any upcoming bookings right now.
+    th: ตอนนี้คุณยังไม่มีการจองที่กำลังจะมาถึงค่ะ/ครับ
+    zh: 您目前没有即将上的课程预约。
+    ja: 現在、今後のご予約はありません。
+    id: Saat ini Anda belum punya pemesanan yang akan datang.
+    ms: Buat masa ini anda tiada tempahan yang akan datang.
+    fil: Wala ka pang paparating na booking sa ngayon.
   menu_class_schedule:
     en: Class schedule
     th: ตารางคลาส

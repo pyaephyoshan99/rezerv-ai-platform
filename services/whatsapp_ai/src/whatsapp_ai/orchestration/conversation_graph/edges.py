@@ -46,6 +46,7 @@ _SELECTION_NODES: dict[ChoicePurpose, Node] = {
 # Possible destinations of each branch, so the drawn graph shows real edges only.
 INTENT_DESTINATIONS = [
     Node.GREETING,
+    Node.THANK_YOU,
     Node.INTENT_HANDOFF,
     Node.INFORMATION_NOT_SHARED,
     Node.INFORMATION_ANSWER,
@@ -119,7 +120,8 @@ def after_classify(state: TurnState) -> str:
 def intent_node(state: TurnState) -> Node:
     """Return the node that handles the turn's intents.
 
-    An escalating intent goes to intent_handoff and a lone greeting to greeting. Otherwise
+    An escalating intent goes to intent_handoff, a lone greeting to greeting and a lone
+    thank-you to thank_you. Otherwise
     the first flow intent (book, cancel, buy credits) starts its flow, which also answers
     any information questions in the same message. Information questions alone go to
     information_answer (or information_not_shared when this sender may not get studio
@@ -131,6 +133,8 @@ def intent_node(state: TurnState) -> Node:
         return Node.INTENT_HANDOFF
     if intents == (Intent.GREETING,):
         return Node.GREETING
+    if intents == (Intent.THANK_YOU,):
+        return Node.THANK_YOU
     if flow := first_flow_intent(intents):
         return _FLOW_START_NODES[flow]
     if information_intents(intents):

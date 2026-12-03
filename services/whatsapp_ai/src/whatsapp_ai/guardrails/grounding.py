@@ -5,7 +5,9 @@ A reply is accepted only when it:
 - is written in the expected language: by script for the prewritten languages, and for
   any other language by script where it differs from Latin plus the language the model
   declares (the script alone cannot tell Spanish from English);
-- contains no link, email address or multi-digit number absent from the trusted facts.
+- contains no link, email address or number absent from the trusted facts. Every number
+  counts, single digits too (spots left and credits are usually one digit), and each is
+  compared whole: a "5" is not grounded by the "5" inside "15".
 
 Customer text is never grounding: a number the customer typed is not trusted just
 because the reply repeats it.
@@ -22,7 +24,7 @@ from whatsapp_ai.models.domain import has_prewritten_text, normalize_language_co
 
 _URL = re.compile(r"(?:https?://|www\.)[^\s<>\"')\]]+", re.IGNORECASE)
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-_MULTI_DIGIT_NUMBER = re.compile(r"\d{2,}")
+_NUMBER = re.compile(r"\d+")
 _TRAILING_PUNCTUATION = ".,;:!?"
 
 
@@ -94,8 +96,8 @@ def check_reply_grounding(
     if any(email.lower() not in trusted_emails for email in _EMAIL.findall(reply)):
         return GroundingResult(GroundingRejection.UNGROUNDED_EMAIL)
 
-    trusted_numbers = set(_MULTI_DIGIT_NUMBER.findall(_ascii_digits(trusted_text)))
-    reply_numbers = _MULTI_DIGIT_NUMBER.findall(_ascii_digits(reply))
+    trusted_numbers = set(_NUMBER.findall(_ascii_digits(trusted_text)))
+    reply_numbers = _NUMBER.findall(_ascii_digits(reply))
     if any(number not in trusted_numbers for number in reply_numbers):
         return GroundingResult(GroundingRejection.UNGROUNDED_NUMBER)
 

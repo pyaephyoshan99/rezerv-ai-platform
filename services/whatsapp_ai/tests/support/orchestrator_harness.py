@@ -127,6 +127,8 @@ def english(key: Copy, **values: str) -> str:
 
 STAFF_LINE = english(Copy.STAFF_INSTRUCTION)
 DISCLOSURE = english(Copy.DISCLOSURE, studio="Test Studio")
+# A session that starts with a greeting gets this instead of the disclosure.
+WELCOME = english(Copy.WELCOME_LINE, studio="Test Studio") + "\n\n" + english(Copy.WELCOME)
 HANDOFF = english(Copy.HANDOFF)
 CHOICE_NOT_UNDERSTOOD = english(Copy.CHOICE_NOT_UNDERSTOOD)
 CHOICES_EXPIRED = english(Copy.CHOICES_EXPIRED)

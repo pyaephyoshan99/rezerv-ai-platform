@@ -8,8 +8,10 @@ from services.whatsapp_ai.tests.fakes.fake_llm import classification
 from services.whatsapp_ai.tests.support.factories import build_policy
 from services.whatsapp_ai.tests.support.orchestrator_harness import (
     OrchestratorHarness,
+    english,
 )
 from whatsapp_ai.llm.client import LLMError
+from whatsapp_ai.localization.customer_copy import Copy
 from whatsapp_ai.models.classification import LLMFailure
 from whatsapp_ai.models.domain import AttentionReason, Intent, WorkflowState
 
@@ -113,3 +115,26 @@ async def test_unverified_sender_faq_is_lead_pending_by_default(
     response = await harness.send("Do you have towels?", verified=False)
 
     assert response.attention_reason is AttentionReason.LEAD_PENDING
+
+
+async def test_thanks_gets_a_fixed_reply_and_no_staff(harness: OrchestratorHarness) -> None:
+    harness.llm.classifications.append(classification("thank_you", sentiment="positive"))
+
+    response = await harness.send("thanks!")
+
+    assert english(Copy.THANK_YOU) in response.response.text
+    assert response.attention_reason is None
+    assert response.workflow_state is not WorkflowState.HUMAN_HANDOFF
+    assert harness.llm.purposes() == ["classification"]  # Fixed text, no reply call.
+
+
+async def test_thanks_with_a_question_answers_the_question(harness: OrchestratorHarness) -> None:
+    harness.llm.classifications.append(classification("thank_you", "business_hours"))
+    harness.llm.replies.append(
+        {"reply": "We close at 21:00 today.", "fact_ids": ["hours_0"], "language": "en"}
+    )
+
+    response = await harness.send("thanks! what time do you close today?")
+
+    assert english(Copy.THANK_YOU) not in response.response.text
+    assert response.intents == [Intent.BUSINESS_HOURS]

@@ -39,7 +39,9 @@ MAX_EMAIL_LENGTH = 254
 # The backend's limit for the interest text.
 MAX_INTEREST_LENGTH = 100
 # Questions about an existing account: the sender is a member writing from another number.
-_EXISTING_ACCOUNT_INTENTS = frozenset({Intent.CREDIT_BALANCE, Intent.CANCEL_CLASS})
+_EXISTING_ACCOUNT_INTENTS = frozenset(
+    {Intent.CREDIT_BALANCE, Intent.CANCEL_CLASS, Intent.MY_BOOKINGS}
+)
 _EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
 

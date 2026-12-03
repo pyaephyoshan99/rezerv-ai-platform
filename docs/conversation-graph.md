@@ -23,6 +23,7 @@ graph TD;
 	classify(classify)
 	menu_selection(menu_selection)
 	greeting(greeting)
+	thank_you(thank_you)
 	intent_handoff(intent_handoff)
 	information_not_shared(information_not_shared)
 	choice_not_understood(choice_not_understood)
@@ -51,6 +52,7 @@ graph TD;
 	classify -.-> information_answer;
 	classify -.-> information_not_shared;
 	classify -.-> intent_handoff;
+	classify -.-> thank_you;
 	commands -.-> __end__;
 	commands -.-> input_guardrails;
 	input_guardrails -.-> __end__;
@@ -62,6 +64,7 @@ graph TD;
 	menu_selection -.-> information_answer;
 	menu_selection -.-> information_not_shared;
 	menu_selection -.-> intent_handoff;
+	menu_selection -.-> thank_you;
 	pending_reply -.-> __end__;
 	pending_reply -.-> booking_confirm;
 	pending_reply -.-> booking_decline;
@@ -96,6 +99,7 @@ graph TD;
 	lead_consent_refused --> __end__;
 	lead_email --> __end__;
 	lead_name --> __end__;
+	thank_you --> __end__;
 	classDef default fill:#f2f0ff,line-height:1.2
 	classDef first fill-opacity:0
 	classDef last fill:#bfb6fc

@@ -197,6 +197,21 @@ lists every mistake, unsafe ones first. Each run is saved in `services/whatsapp_
 committed). The exit code is 1 when a message staff must handle would be answered by the
 AI, or when intent accuracy is below `--min-intent-accuracy`. It makes one real model call per case. Add a case for every real-world mistake.
 
+The replies have their own check, run before every reply prompt change.
+[services/whatsapp_ai/tools/reply_evaluation/cases.yaml](services/whatsapp_ai/tools/reply_evaluation/cases.yaml)
+holds reply requests (facts, tone, language, customer message). Each reply must pass the
+grounding guard and the case's checks. English replies are also checked for robotic or
+internal wording ("based on the information provided"), claims that the AI did something
+("I've booked you"), "I can't book", markdown and emoji:
+
+```bash
+uv run python -m services.whatsapp_ai.tools.reply_evaluation --repeat 3
+uv run python -m services.whatsapp_ai.tools.reply_evaluation --prompt reply_generation_v8   # an older prompt
+```
+
+It prints every reply with the checks it failed and saves the run in
+`services/whatsapp_ai/eval-results/`. The exit code is 1 when any case fails.
+
 ## Configuration
 
 All settings are environment variables, or lines in `services/whatsapp_ai/.env` (this

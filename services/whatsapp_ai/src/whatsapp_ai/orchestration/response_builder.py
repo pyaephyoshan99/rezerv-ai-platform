@@ -17,6 +17,7 @@ from whatsapp_ai.localization.customer_copy import Copy, localized, weekday_name
 from whatsapp_ai.models.decisions import Decision, DecisionKind, HandoffStyle, ReplyChoices
 from whatsapp_ai.models.domain import (
     ConversationState,
+    Intent,
     LanguageCode,
     MessageRole,
     SuppressionReason,
@@ -202,9 +203,12 @@ def _customer_text(
 
     A new AI session starts with the studio's opening line (if any) and the AI disclosure;
     later replies end with the STAFF line instead. The disclosure already contains the
-    STAFF instruction, so it is never said twice.
+    STAFF instruction, so it is never said twice. A session that starts with a greeting
+    gets one welcome message instead (`_welcome_text`), so hello is not said three times.
     """
     language = decision.language
+    if is_new_session and _is_greeting(decision):
+        return _welcome_text(policy, language)
     body = (
         handoff_text(decision.handoff_style, policy, request.policy_context, language, now)
         if decision.kind is DecisionKind.HANDOFF
@@ -219,6 +223,23 @@ def _customer_text(
     if not is_new_session:
         parts.append(localized(Copy.STAFF_INSTRUCTION, language))
     return "\n\n".join(parts)
+
+
+def _is_greeting(decision: Decision) -> bool:
+    """Whether the decision is the fixed reply to a message that is only a greeting."""
+    return decision.kind is DecisionKind.REPLY and decision.intents[:1] == (Intent.GREETING,)
+
+
+def _welcome_text(policy: StudioPolicy, language: LanguageCode) -> str:
+    """Return the welcome for a session that starts with a greeting.
+
+    The studio's own opening line, when it has one, replaces the first line. The welcome
+    itself says it is Rezerv AI (the disclosure) and names the MENU and STAFF commands.
+    """
+    first_line = policy.opening_lines.get(language) or localized(
+        Copy.WELCOME_LINE, language, studio=policy.display_name
+    )
+    return f"{first_line}\n\n{localized(Copy.WELCOME, language)}"
 
 
 def _suppressed_response(
