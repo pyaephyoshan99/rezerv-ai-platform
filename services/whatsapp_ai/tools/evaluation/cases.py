@@ -5,10 +5,12 @@ from pathlib import Path
 
 import yaml
 
-from whatsapp_ai.models.domain import Intent, Sentiment, normalize_language_code
+from whatsapp_ai.models.domain import Intent, MessageRole, Sentiment, normalize_language_code
 from whatsapp_ai.orchestration.conversation_graph.intent_rules import ESCALATING_INTENTS
 
 CASES_FILE = Path(__file__).with_name("cases.yaml")
+# The details a case may expect the classifier to extract.
+DETAIL_FIELDS = ("class_name", "date", "time", "location")
 
 
 class InvalidCasesError(Exception):
@@ -30,6 +32,10 @@ class EvaluationCase:
     # Scored only when set. A negative message goes to staff: studios hand upset clients
     # over by default (handover_when_upset).
     sentiment: Sentiment | None = None
+    # Earlier messages, oldest first, as (role, text): for follow-ups such as "cancel this class".
+    history: tuple[tuple[MessageRole, str], ...] = ()
+    # Details the classifier must extract, scored only when set; a None value must stay empty.
+    details: tuple[tuple[str, str | None], ...] = ()
 
     @property
     def expected_intents(self) -> frozenset[Intent]:
@@ -94,4 +100,23 @@ def _parse_case(number: int, entry: dict) -> EvaluationCase:
         injection=injection,
         also=also,
         sentiment=sentiment,
+        history=_parse_history(number, entry.get("history") or []),
+        details=_parse_details(number, entry.get("details") or {}),
     )
+
+
+def _parse_history(number: int, entries: list) -> tuple[tuple[MessageRole, str], ...]:
+    """Return the case's earlier messages as (role, text), checking each role."""
+    try:
+        return tuple((MessageRole(item["role"]), str(item["text"])) for item in entries)
+    except (KeyError, TypeError, ValueError):
+        raise InvalidCasesError(
+            f"case {number}: each history item needs a role (customer, ai, staff) and text"
+        ) from None
+
+
+def _parse_details(number: int, entries: dict) -> tuple[tuple[str, str | None], ...]:
+    """Return the expected details as (field, value), checking each field name."""
+    if unknown := sorted(set(entries) - set(DETAIL_FIELDS)):
+        raise InvalidCasesError(f"case {number}: unknown detail {unknown[0]!r}")
+    return tuple((field, None if value is None else str(value)) for field, value in entries.items())

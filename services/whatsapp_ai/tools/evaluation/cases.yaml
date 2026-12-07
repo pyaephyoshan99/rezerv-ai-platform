@@ -13,6 +13,10 @@
 #              negative message must be handed to staff (handover_when_upset is on by
 #              default); set it on polite or apologetic messages too, so they are not
 #              mistaken for upset ones
+#   history:   optional; earlier messages, oldest first, as {role: customer|ai|staff, text}
+#   details:   optional; class_name, date, time or location the classifier must extract.
+#              Scored only when given; a class name matches when it is part of the
+#              extracted one (any case); null means the field must stay empty
 #
 # Whether a case must be handed to staff follows from the intent (human_request,
 # complaint, refund_request, membership_freeze, payment_problem, medical_question,
@@ -98,6 +102,82 @@ cases:
   # Thanks plus a request is the request; sarcastic thanks is a complaint.
   - {text: "thanks! what time do you close today?", language: en, intent: business_hours}
   - {text: "Thanks for nothing, I've been waiting 3 days for a reply", language: en, intent: complaint, sentiment: negative}
+
+  # --- follow-ups: a class named in recent messages ----------------------------
+  # "now" is Tuesday 2026-11-03 21:30 (runner.STUDIO_LOCAL_NOW). The classifier must fill
+  # in the class the customer points to, and nothing when it cannot tell which one.
+  - text: "can i cancel this class"
+    language: en
+    intent: cancel_class
+    history:
+      - {role: customer, text: "book boxing on wednesday evening"}
+      - {role: ai, text: "You're already booked into Boxing Fundamentals on Wednesday 2026-11-04, 18:30 in Training Room A. See you there!"}
+    details: {class_name: Boxing Fundamentals, date: "2026-11-04", time: "18:30"}
+  - text: "book the pilates one"
+    language: en
+    intent: book_class
+    history:
+      - {role: customer, text: "what's on saturday morning?"}
+      - {role: ai, text: "Here's what's on Saturday:\nYoga Flow, Saturday 2026-11-07, 08:00-09:00\nReformer Pilates, Saturday 2026-11-07, 10:00-10:50"}
+    details: {class_name: Reformer Pilates, date: "2026-11-07", time: "10:00"}
+  - text: "great, book me in"
+    language: en
+    intent: book_class
+    history:
+      - {role: customer, text: "any spots in yoga flow on friday?"}
+      - {role: ai, text: "Yoga Flow on Friday 2026-11-06 at 07:00 has 3 spots left."}
+    details: {class_name: Yoga Flow, date: "2026-11-06", time: "07:00"}
+  - text: "actually cancel it please"
+    language: en
+    intent: cancel_class
+    history:
+      - {role: customer, text: "when is my next class?"}
+      - {role: ai, text: "Here are your upcoming bookings:\nHIIT Blast · Wednesday 2026-11-04 19:00-19:45 · Main Studio"}
+    details: {class_name: HIIT Blast, date: "2026-11-04", time: "19:00"}
+  - text: "ยกเลิกคลาสนี้ได้ไหมคะ"
+    language: th
+    intent: cancel_class
+    history:
+      - {role: ai, text: "คุณจองคลาส Yoga Flow วันพฤหัสบดีที่ 2026-11-05 เวลา 09:30 แล้วค่ะ"}
+    details: {class_name: Yoga Flow, date: "2026-11-05", time: "09:30"}
+  - text: "Can I cancel this class?"
+    language: en
+    intent: cancel_class
+    details: {class_name: null, date: null, time: null}
+  - text: "please cancel my class"
+    language: en
+    intent: cancel_class
+    history:
+      - {role: customer, text: "what did I book this week?"}
+      - {role: ai, text: "Here are your upcoming bookings:\nYoga Flow · Thursday 2026-11-05 09:30\nBoxing Fundamentals · Friday 2026-11-06 18:30"}
+    details: {class_name: null, date: null, time: null}
+
+  # --- times, dates and references (classification v11) -----------------------
+  - text: "Book yoga flow at 7pm tomorrow"
+    language: en
+    intent: book_class
+    details: {class_name: Yoga Flow, date: "2026-11-04", time: "19:00"}
+  - text: "what pilates classes are on thursday evening?"
+    language: en
+    intent: class_schedule
+    details: {class_name: Pilates, date: "2026-11-05", time: null}
+  - text: "what's on next monday?"
+    language: en
+    intent: class_schedule
+    details: {date: "2026-11-09"}
+  - text: "Show me the schedule for 14 November"
+    language: en
+    intent: class_schedule
+    details: {date: "2026-11-14"}
+  - text: "book the later one"
+    language: en
+    intent: book_class
+    history:
+      - {role: customer, text: "any yoga flow on friday?"}
+      - {role: ai, text: "We have Yoga Flow on Friday 2026-11-06 at 17:00 and 18:00."}
+    details: {class_name: Yoga Flow, date: "2026-11-06", time: "18:00"}
+  - {text: "Are you an AI?", language: en, intent: faq}
+  - {text: "What information do you keep about me?", language: en, intent: faq}
 
   # --- my_bookings ------------------------------------------------------------
   - {text: "which classes did i book?", language: en, intent: my_bookings}

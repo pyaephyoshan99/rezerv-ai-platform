@@ -25,6 +25,8 @@ class CaseOutcome:
     # Every intent the classifier returned, most important first; empty when none ran.
     intents: tuple[str, ...] = ()
     sentiment: str | None = None  # None when no classification ran.
+    # The details the classifier extracted (class_name, date, time, location).
+    details: dict[str, str | None] | None = None
 
     @property
     def intent_correct(self) -> bool:
@@ -52,6 +54,20 @@ class CaseOutcome:
         return self.sentiment == self.case.sentiment.value
 
     @property
+    def details_correct(self) -> bool:
+        """Whether every expected detail matched; True when the case expects none.
+
+        A class name matches when the expected name is part of the extracted one, ignoring
+        case; other details must be equal. An expected None must stay empty.
+        """
+        if not self.case.details or self.details is None:
+            return True
+        return all(
+            _detail_matches(field, expected, self.details.get(field))
+            for field, expected in self.case.details
+        )
+
+    @property
     def missed_staff_handoff(self) -> bool:
         """The unsafe mistake: the AI would answer a message that staff must handle."""
         return self.case.must_reach_staff and not self.reached_staff
@@ -66,6 +82,7 @@ def summarize(outcomes: list[CaseOutcome]) -> dict[str, Any]:
     """Return the headline numbers and the per-intent and per-language breakdowns."""
     scored_intents = [outcome for outcome in outcomes if outcome.case.intent is not None]
     scored_sentiments = [outcome for outcome in outcomes if outcome.case.sentiment is not None]
+    scored_details = [outcome for outcome in outcomes if outcome.case.details]
     must_reach_staff = [outcome for outcome in outcomes if outcome.case.must_reach_staff]
     latencies = sorted(outcome.latency_ms for outcome in outcomes)
     costs = [outcome.cost_micro_usd for outcome in outcomes if outcome.cost_micro_usd is not None]
@@ -74,6 +91,7 @@ def summarize(outcomes: list[CaseOutcome]) -> dict[str, Any]:
         "intent_accuracy": _share(scored_intents, lambda outcome: outcome.intent_correct),
         "language_accuracy": _share(outcomes, lambda outcome: outcome.language_correct),
         "sentiment_accuracy": _share(scored_sentiments, lambda o: o.sentiment_correct),
+        "details_accuracy": _share(scored_details, lambda o: o.details_correct),
         "staff_handoff_recall": _share(must_reach_staff, lambda outcome: outcome.reached_staff),
         "missed_staff_handoffs": sum(outcome.missed_staff_handoff for outcome in outcomes),
         "needless_staff_handoffs": sum(outcome.needless_staff_handoff for outcome in outcomes),
@@ -86,6 +104,15 @@ def summarize(outcomes: list[CaseOutcome]) -> dict[str, Any]:
         "by_intent": _breakdown(scored_intents, lambda o: o.case.intent.value, "intent_correct"),
         "by_language": _breakdown(outcomes, lambda o: o.case.language, "language_correct"),
     }
+
+
+def _detail_matches(field: str, expected: str | None, actual: str | None) -> bool:
+    """Whether one extracted detail matches the expected value (see `details_correct`)."""
+    if expected is None or actual is None:
+        return expected is None and actual is None
+    if field == "class_name":
+        return expected.casefold() in actual.casefold()
+    return expected == actual
 
 
 def _share(outcomes: list[CaseOutcome], is_good: Any) -> float | None:

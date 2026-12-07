@@ -20,7 +20,7 @@ from services.whatsapp_ai.tools.evaluation.scoring import CaseOutcome, summarize
 from whatsapp_ai.llm.classifier import IntentClassifier
 from whatsapp_ai.llm.client import LLMError
 from whatsapp_ai.models.classification import LLMFailure
-from whatsapp_ai.models.domain import Intent, Sentiment
+from whatsapp_ai.models.domain import Intent, MessageRole, Sentiment
 
 pytestmark = pytest.mark.anyio
 
@@ -64,6 +64,8 @@ def test_the_cases_file_is_valid_and_covers_every_intent() -> None:
         ("{text: hi, language: English, intent: greeting}", "ISO 639"),
         ("{text: hi, language: en}", "intent is required"),
         ("{language: en, intent: greeting}", "text is required"),
+        ("{text: hi, language: en, intent: greeting, details: {teacher: Ann}}", "unknown detail"),
+        ("{text: hi, language: en, intent: greeting, history: [{role: bot, text: x}]}", "role"),
     ],
 )
 def test_invalid_cases_are_named(tmp_path: Path, entry: str, problem: str) -> None:
@@ -234,3 +236,61 @@ def test_sentiment_accuracy_counts_only_cases_that_expect_a_sentiment() -> None:
 
     assert summary["sentiment_accuracy"] == 0.5
     assert summarize([outcome(BOOKING, "book_class")])["sentiment_accuracy"] is None
+
+
+# --- Follow-ups: recent messages and extracted details ------------------------------------
+
+FOLLOW_UP = EvaluationCase(
+    "can i cancel this class",
+    "en",
+    Intent.CANCEL_CLASS,
+    history=((MessageRole.AI, "You're booked into Boxing Fundamentals on 2026-11-04, 18:30."),),
+    details=(("class_name", "Boxing Fundamentals"), ("date", "2026-11-04"), ("time", None)),
+)
+
+
+def test_history_and_details_are_read_from_the_cases_file(tmp_path: Path) -> None:
+    cases_file = tmp_path / "cases.yaml"
+    cases_file.write_text(
+        "cases:\n"
+        "  - text: cancel it\n"
+        "    language: en\n"
+        "    intent: cancel_class\n"
+        "    history: [{role: ai, text: 'Yoga Flow on Friday'}]\n"
+        "    details: {class_name: Yoga Flow, time: null}\n",
+        encoding="utf-8",
+    )
+
+    [case] = load_cases(cases_file)
+
+    assert case.history == ((MessageRole.AI, "Yoga Flow on Friday"),)
+    assert case.details == (("class_name", "Yoga Flow"), ("time", None))
+
+
+async def test_runner_sends_the_history_and_scores_the_details() -> None:
+    llm = FakeLLMClient(
+        classifications=[
+            classification("cancel_class", class_name="boxing fundamentals", date="2026-11-04")
+        ]
+    )
+
+    result = await evaluate_case(IntentClassifier(llm), FOLLOW_UP)
+
+    sent = llm.calls[0].payload["recent_messages"]
+    assert [message["text"] for message in sent] == [FOLLOW_UP.history[0][1]]
+    assert result.details_correct  # The name matches ignoring case; time stays empty.
+
+
+async def test_a_detail_that_should_stay_empty_fails_when_filled() -> None:
+    llm = FakeLLMClient(
+        classifications=[
+            classification(
+                "cancel_class", class_name="Boxing Fundamentals", date="2026-11-04", time="18:30"
+            )
+        ]
+    )
+
+    result = await evaluate_case(IntentClassifier(llm), FOLLOW_UP)
+
+    assert not result.details_correct
+    assert summarize([result])["details_accuracy"] == 0.0

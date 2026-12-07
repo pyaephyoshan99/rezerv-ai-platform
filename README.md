@@ -183,7 +183,9 @@ RUN_STAGING_MCP_TESTS=1 MCP_URL=... MCP_AUTH_MODE=bearer MCP_AUTH_TOKEN=... uv r
 ### AI evaluation (run before every prompt or model change)
 
 [services/whatsapp_ai/tools/evaluation/cases.yaml](services/whatsapp_ai/tools/evaluation/cases.yaml) holds synthetic customer
-messages with the expected intent, language and whether staff must handle them. The
+messages with the expected intent, language and whether staff must handle them. A case
+can also carry recent messages and the class details the classifier must extract from
+them ("can I cancel this class?" after the AI named one). The
 runner classifies each with the configured model and applies the service's own rules:
 
 ```bash
@@ -191,7 +193,7 @@ uv run python -m services.whatsapp_ai.tools.evaluation                          
 uv run python -m services.whatsapp_ai.tools.evaluation --compare services/whatsapp_ai/eval-results/<earlier>.json
 ```
 
-It prints intent and language accuracy (per intent and per language), missed and
+It prints intent, language, sentiment and details accuracy (per intent and per language), missed and
 needless staff handoffs, LLM failures, latency (p50/p95) and the cost of the run, then
 lists every mistake, unsafe ones first. Each run is saved in `services/whatsapp_ai/eval-results/` (not
 committed). The exit code is 1 when a message staff must handle would be answered by the
