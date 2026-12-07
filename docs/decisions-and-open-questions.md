@@ -179,7 +179,8 @@ the build will follow without further input.
   2. Is encryption at rest provided by the platform?
   3. How are schema migrations run in Rezerv environments (app start, a separate job,
      a DBA)?
-  4. Is a local or CI PostgreSQL available for store tests?
+  4. Is a local or CI PostgreSQL available for store tests? (Our GitHub CI now starts its
+     own PostgreSQL 16 container for them; Rezerv's CI, if different, needs the same.)
 - **Answer:** _Open_
 
 ### D-12 — Hosting, network, secrets and observability

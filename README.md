@@ -158,6 +158,11 @@ uv run ruff check .
 uv run ruff format --check .
 ```
 
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the same three checks on
+every push to main and every pull request, with a PostgreSQL container so the store tests
+run too, and builds the WhatsApp AI image. It needs no secrets; the live suites and the
+AI evaluations below are run by hand.
+
 The full conversation behaviour (menus, booking, handoffs, languages) is exercised by
 the test suite with fakes, for example:
 
