@@ -1,13 +1,14 @@
 """Language-neutral rendering of trusted business data for fixed-text replies.
 
-Dates use ISO format (2026-11-08) plus a localized weekday, so no locale-specific date
-formats need translation approval.
+Class dates are written the way each prewritten language writes them ("Tue 8 Dec, 09:00"
+in English; short_dates in customer_copy.yaml). Other languages get the ISO date
+with a translated weekday ("martes 2026-12-08, 09:00"), so no month names are translated.
 """
 
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from whatsapp_ai.localization.customer_copy import Copy, localized, weekday_name
+from whatsapp_ai.localization.customer_copy import Copy, class_date_time, localized
 from whatsapp_ai.models.business import ClassOccurrence, CreditPackage, CustomerBooking
 from whatsapp_ai.models.decisions import ChoiceOption, ChoiceStyle, ReplyChoices
 from whatsapp_ai.models.domain import LanguageCode
@@ -25,10 +26,8 @@ _NO_CHOICE_ID = "2"
 
 
 def format_local_moment(moment: datetime, language: LanguageCode, zone: ZoneInfo) -> str:
-    """Return "weekday YYYY-MM-DD, HH:MM" in the studio timezone, weekday localized."""
-    local = moment.astimezone(zone)
-    weekday = weekday_name(language, local.weekday())
-    return f"{weekday} {local:%Y-%m-%d}, {local:%H:%M}"
+    """Return the moment's studio-local date and time in `language`, e.g. "Tue 8 Dec, 09:00"."""
+    return class_date_time(language, moment.astimezone(zone))
 
 
 def format_local_time(moment: datetime, zone: ZoneInfo) -> str:
@@ -86,7 +85,7 @@ def list_choices(
     Args:
         question: The text shown with the list (the list's heading), without the options.
         option_labels: The labels of the numbered list, in order. A label's first part
-            ("Yoga Flow" of "Yoga Flow · Wednesday 2026-11-04, 18:30 · Studio B") becomes
+            ("Yoga Flow" of "Yoga Flow · Wed 4 Nov, 18:30 · Studio B") becomes
             the row title and the rest its description, both cut to WhatsApp's limits.
         button: The fixed text of the button that opens the list, such as "See classes".
         language: The reply language.

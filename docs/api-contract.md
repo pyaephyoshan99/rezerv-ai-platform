@@ -91,9 +91,10 @@ gets `401`, whatever the payload looks like.
 ```
 
 - `response.text` is complete and ready to send. When `disclosure_required` is true,
-  the text already starts with the AI disclosure (and the studio opening line, if one is
-  configured). When the session starts with just a greeting, it is one welcome message
-  that includes the disclosure, with the studio opening line as its first line. Every AI reply ends with the STAFF instruction.
+  the text already starts with the AI disclosure. When the session starts with just a greeting, it is one welcome message
+  that includes the disclosure, with the studio opening line as its first line. Later AI replies end with the STAFF
+  instruction only when the AI could not help: a handoff (including a tool failure) or a
+  message it did not understand. STAFF works at any time either way.
 - `state_version` echoes the version this decision observed. The gateway must drop the
   proposal if ownership changed since.
 - A pending menu, selection or YES/NO confirmation is dropped when staff own the
@@ -151,7 +152,7 @@ package, or YES/NO) also carries `response.choices`:
 
 - **Send `choices.text` with the list or buttons, not `response.text`.** It is the same
   reply without the numbered options and without "reply with a number / YES / NO", so the
-  customer does not see every option twice. It already has the disclosure or STAFF line.
+  customer does not see every option twice. It already has the disclosure or STAFF line when the reply needs one.
 - `style` is `list` (a WhatsApp list message opened with `button_label`, such as "See
   classes", up to 10 rows) or `buttons` (reply buttons, up to 3; YES/NO is two buttons
   with ids `1` and `2`).

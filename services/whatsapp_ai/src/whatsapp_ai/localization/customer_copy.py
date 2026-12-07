@@ -13,6 +13,7 @@ add_translation. Until a translation exists, English is used.
 
 import re
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
@@ -107,6 +108,7 @@ def validate_copy(data: Any) -> list[str]:
         problems.append("approved_for_production must be true or false")
     problems += _message_problems(data.get("messages"))
     problems += _weekday_problems(data.get("weekday_names"))
+    problems += _short_date_problems(data.get("short_dates"))
     problems += _confirmation_word_problems(data.get("confirmation_words"))
     return problems
 
@@ -156,6 +158,30 @@ def _weekday_problems(weekday_names: Any) -> list[str]:
         for language in Language
         if not _is_list_of_text(weekday_names.get(language.value), length=7)
     ]
+
+
+_SHORT_DATE_FIELDS = ("{weekday}", "{day}", "{month}", "{time}")
+
+
+def _short_date_problems(short_dates: Any) -> list[str]:
+    """Check every prewritten language's date pattern, short weekdays and short months."""
+    if not isinstance(short_dates, dict):
+        return ["short_dates must be a mapping"]
+    problems = []
+    for language in Language:
+        entry = short_dates.get(language.value)
+        location = f"short_dates.{language.value}"
+        if not isinstance(entry, dict):
+            problems.append(f"{location}: missing")
+            continue
+        pattern = entry.get("pattern")
+        if not isinstance(pattern, str) or not all(f in pattern for f in _SHORT_DATE_FIELDS):
+            problems.append(f"{location}.pattern: needs {', '.join(_SHORT_DATE_FIELDS)}")
+        if not _is_list_of_text(entry.get("weekdays"), length=7):
+            problems.append(f"{location}.weekdays: needs seven names, Monday first")
+        if not _is_list_of_text(entry.get("months"), length=12):
+            problems.append(f"{location}.months: needs twelve names, January first")
+    return problems
 
 
 def _confirmation_word_problems(words: Any) -> list[str]:
@@ -213,6 +239,26 @@ MISSING_PREWRITTEN: dict[Language, tuple[Copy, ...]] = {
 WEEKDAY_NAMES: dict[Language, tuple[str, ...]] = {
     language: tuple(_COPY_DATA["weekday_names"][language.value]) for language in Language
 }
+
+
+@dataclass(frozen=True)
+class ShortDateFormat:
+    """How one prewritten language writes a class date, e.g. "Tue 8 Dec, 09:00"."""
+
+    pattern: str
+    weekdays: tuple[str, ...]
+    months: tuple[str, ...]
+
+
+SHORT_DATES: dict[Language, ShortDateFormat] = {
+    language: ShortDateFormat(
+        pattern=entry["pattern"],
+        weekdays=tuple(entry["weekdays"]),
+        months=tuple(entry["months"]),
+    )
+    for language in Language
+    if (entry := _COPY_DATA["short_dates"][language.value])
+}
 # Accepted only while a confirmation is pending. English YES/NO always work.
 CONFIRMATION_WORDS: dict[str, frozenset[str]] = {
     "yes": frozenset(word.casefold() for word in _COPY_DATA["confirmation_words"]["affirmative"]),
@@ -241,6 +287,11 @@ def english_source_texts() -> tuple[dict[Copy, str], tuple[str, ...]]:
     """Return the English text that translations are made from: messages, weekday names."""
     english = {key: COPY_TABLE[key][Language.ENGLISH] for key in Copy}
     return english, WEEKDAY_NAMES[Language.ENGLISH]
+
+
+def message_problems(key: Copy, text: Any) -> list[str]:
+    """Return what one machine-translated message breaks (placeholders, command words)."""
+    return _text_problems(key.value, text, COPY_TABLE[key][Language.ENGLISH])
 
 
 def translation_problems(translation: TranslatedCopy) -> list[str]:
@@ -329,6 +380,24 @@ def localized(key: Copy, language: LanguageCode, **values: str) -> str:
     else:
         template = english
     return template.format(**values)
+
+
+def class_date_time(language: LanguageCode, local: datetime) -> str:
+    """Return a studio-local date and time the way `language` writes it, e.g. "Tue 8 Dec, 09:00".
+
+    A language without prewritten text gets "weekday YYYY-MM-DD, HH:MM" with the
+    translated weekday name, so no month names need translating.
+    """
+    time = f"{local:%H:%M}"
+    if has_prewritten_text(language):
+        short = SHORT_DATES[Language(language)]
+        return short.pattern.format(
+            weekday=short.weekdays[local.weekday()],
+            day=str(local.day),
+            month=short.months[local.month - 1],
+            time=time,
+        )
+    return f"{weekday_name(language, local.weekday())} {local:%Y-%m-%d}, {time}"
 
 
 def weekday_name(language: LanguageCode, weekday: int) -> str:

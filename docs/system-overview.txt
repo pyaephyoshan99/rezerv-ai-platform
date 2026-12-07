@@ -129,11 +129,12 @@ booking system, and only when the customer has clearly confirmed.
         most one of them starts per message; information questions in the same message
         are answered first, in the same reply, before the numbered list.
 12. The reply is assembled from prewritten fixed text:
-      [studio opening line] [AI disclosure: "You're chatting with Rezerv AI on behalf of ...
-                             Type STAFF anytime for a human."]
-                            (only on the first AI reply of a session)
+      [AI disclosure: "You're chatting with Rezerv AI on behalf of ...
+       Type STAFF anytime for a human."]
+      (only on the first AI reply of a session; a session that starts with just a
+       greeting gets one welcome message instead, led by the studio opening line)
       the answer
-      "Reply STAFF to speak to our team."   (on every later AI reply)
+      "Reply STAFF to speak to our team."   (on later handoffs and "not understood" replies)
     When the reply asks the customer to choose (the menu, a class, a booking to cancel,
     a credit package) or to confirm (Yes/No), it also carries the choices as a WhatsApp
     list ("See classes") or Yes/No buttons, with a short version of the message that

@@ -9,7 +9,7 @@ from pathlib import Path
 _PROMPTS_DIRECTORY = Path(__file__).parent / "prompts"
 
 CLASSIFICATION_PROMPT = "classification_v10"
-REPLY_GENERATION_PROMPT = "reply_generation_v9"
+REPLY_GENERATION_PROMPT = "reply_generation_v10"
 COPY_TRANSLATION_PROMPT = "copy_translation_v1"
 
 

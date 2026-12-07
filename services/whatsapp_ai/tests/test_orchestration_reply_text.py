@@ -57,8 +57,27 @@ async def test_no_disclosure_after_a_recent_delivered_ai_reply(
 
     assert DISCLOSURE not in response.response.text
     assert not response.disclosure_required
+    assert "STAFF" not in response.response.text  # An ordinary answer does not repeat it.
+
+
+async def test_later_handoff_ends_with_the_staff_line(harness: OrchestratorHarness) -> None:
+    harness.llm.classifications.append(classification("refund_request"))
+
+    response = await harness.send("I want a refund", history=history_with_recent_ai_reply(harness))
+
+    assert response.attention_reason is not None
     assert response.response.text.endswith(STAFF_LINE)
-    assert response.response.text.count("STAFF") == 1
+
+
+async def test_later_message_not_understood_ends_with_the_staff_line(
+    harness: OrchestratorHarness,
+) -> None:
+    harness.llm.classifications.append(classification("unknown"))
+
+    response = await harness.send("asdfgh", history=history_with_recent_ai_reply(harness))
+
+    assert response.attention_reason is None
+    assert response.response.text.endswith(STAFF_LINE)
 
 
 async def test_disclosure_returns_after_staff_message(harness: OrchestratorHarness) -> None:
@@ -73,13 +92,15 @@ async def test_disclosure_returns_after_staff_message(harness: OrchestratorHarne
     assert response.disclosure_required
 
 
-async def test_opening_line_precedes_but_never_replaces_disclosure(tmp_path: Path) -> None:
+async def test_opening_line_is_not_added_before_the_disclosure(tmp_path: Path) -> None:
+    # The disclosure already greets; the opening line belongs to the welcome only.
     policy = build_policy(opening_lines={"en": "Welcome to Test Studio!"})
     harness = await OrchestratorHarness(tmp_path, policy=policy).start()
 
     text = (await harness.send("MENU")).response.text
 
-    assert text.startswith("Welcome to Test Studio!\n\n" + DISCLOSURE)
+    assert text.startswith(DISCLOSURE)
+    assert "Welcome to Test Studio!" not in text
 
 
 async def test_opening_line_replaces_the_first_line_of_the_welcome(tmp_path: Path) -> None:

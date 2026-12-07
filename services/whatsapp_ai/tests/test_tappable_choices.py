@@ -76,7 +76,7 @@ async def test_a_class_list_shows_the_class_as_title_and_the_rest_as_description
 
     assert response.workflow_state is WorkflowState.AWAITING_CLASS_SELECTION
     assert (first.id, first.title) == ("1", "Yoga Flow")
-    assert first.description == "Wednesday 2026-11-04, 09:30 · Main Studio"
+    assert first.description == "Wed 4 Nov, 09:30 · Main Studio"
 
 
 async def test_the_booking_question_comes_with_yes_and_no_buttons(

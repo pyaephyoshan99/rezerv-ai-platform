@@ -68,8 +68,14 @@ class Money(BusinessModel):
     currency: str = Field(min_length=3, max_length=3)
 
     def display(self) -> str:
-        """Return the amount with two decimals and its currency, e.g. "1500.00 THB"."""
-        return f"{self.amount:.2f} {self.currency}"
+        """Return the currency and the amount, e.g. "THB 1500" or "SGD 12.50".
+
+        Whole amounts drop the ".00"; there is no thousands separator, so the grounding
+        number check reads the amount as one number.
+        """
+        whole = self.amount == self.amount.to_integral_value()
+        amount = f"{self.amount:.0f}" if whole else f"{self.amount:.2f}"
+        return f"{self.currency} {amount}"
 
 
 @dataclass(frozen=True)

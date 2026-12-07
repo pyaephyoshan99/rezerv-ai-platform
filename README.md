@@ -162,7 +162,7 @@ The full conversation behaviour (menus, booking, handoffs, languages) is exercis
 the test suite with fakes, for example:
 
 ```bash
-uv run pytest services/whatsapp_ai/tests/test_orchestration_commands.py services/whatsapp_ai/tests/test_workflows.py -v
+uv run pytest services/whatsapp_ai/tests/test_orchestration_commands.py services/whatsapp_ai/tests/workflows -v
 ```
 
 PostgreSQL store tests run when `TEST_DATABASE_URL` is set:
@@ -204,11 +204,12 @@ The replies have their own check, run before every reply prompt change.
 holds reply requests (facts, tone, language, customer message). Each reply must pass the
 grounding guard and the case's checks. English replies are also checked for robotic or
 internal wording ("based on the information provided"), claims that the AI did something
-("I've booked you"), "I can't book", markdown and emoji:
+("I've booked you"), "I can't book", hedging ("I'm not sure"), opening with a greeting,
+markdown and emoji:
 
 ```bash
 uv run python -m services.whatsapp_ai.tools.reply_evaluation --repeat 3
-uv run python -m services.whatsapp_ai.tools.reply_evaluation --prompt reply_generation_v8   # an older prompt
+uv run python -m services.whatsapp_ai.tools.reply_evaluation --prompt reply_generation_v9   # the previous prompt, to compare
 ```
 
 It prints every reply with the checks it failed and saves the run in

@@ -120,8 +120,8 @@ class StudioPolicy(StudioModel):
     """Everything the orchestrator needs to know about one studio.
 
     `policy_version` must equal the gateway's `studio_policy_version`, or the message is
-    rejected. `opening_lines` are prepended to the AI disclosure at the start of a session
-    (or replace the welcome's first line when the session starts with a greeting);
+    rejected. `opening_lines` replace the welcome's first line when a session starts with just a
+    greeting (a session that starts with a question begins with the disclosure alone);
     `ai_marker` is returned to the gateway as `marker_preference`.
 
     AI Agent settings (all optional; docs/ai-agent-settings.md):

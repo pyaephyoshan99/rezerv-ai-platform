@@ -29,12 +29,16 @@ from whatsapp_ai.localization.customer_copy import (
     TranslatedCopy,
     english_source_texts,
     gap_translation_problems,
+    message_problems,
     translation_problems,
 )
 from whatsapp_ai.models.domain import LanguageCode
 
 logger = logging.getLogger(__name__)
 
+# More failing messages than this share rejects the whole translation (it is retried later);
+# fewer keep the translation, with English for the failing messages only.
+MAX_FAILING_SHARE = 0.25
 BATCH_SIZE = 10  # Messages per model call; batches run in parallel.
 # Room for a batch of about ten short messages in any script, plus the model's thinking.
 # Replies keep the smaller configured limit (LLM_MAX_OUTPUT_TOKENS).
@@ -61,7 +65,12 @@ class CopyTranslator:
     async def translate(
         self, language: LanguageCode, expected_script: str | None
     ) -> TranslatedCopy | None:
-        """Return every fixed message in `language`, or None when any part is unusable.
+        """Return every fixed message in `language`, or None when it is unusable.
+
+        A message that breaks a rule (a placeholder or command word lost, or the wrong
+        script) stays in English, so one bad message does not leave the whole language in
+        English. None when more than MAX_FAILING_SHARE of the messages break a rule or
+        the weekday names are unusable.
 
         Args:
             language: The language to translate into.
@@ -72,13 +81,32 @@ class CopyTranslator:
         texts = await self._translate_texts(language, source_texts())
         if texts is None:
             return None
+        messages = {key: texts.get(key.value, "") for key in Copy}
+        problems = [problem for key in Copy for problem in message_problems(key, messages[key])]
+        problems += _script_problems(messages, expected_script)
+        failing = {Copy(problem.split(":", 1)[0]) for problem in problems}
         translation = TranslatedCopy(
-            messages={key: texts.get(key.value, "") for key in Copy},
+            messages=messages,
             weekday_names=tuple(texts.get(f"{_WEEKDAY_ID_PREFIX}{day}", "") for day in range(7)),
         )
-        problems = translation_problems(translation)
-        problems += _script_problems(translation.messages, expected_script)
-        return None if _rejected(language, problems) else translation
+        if len(failing) > MAX_FAILING_SHARE * len(Copy):
+            _rejected(language, problems)
+            return None
+        english, _ = english_source_texts()
+        translation = TranslatedCopy(
+            messages={
+                key: english[key] if key in failing else text for key, text in messages.items()
+            },
+            weekday_names=translation.weekday_names,
+        )
+        if _rejected(language, translation_problems(translation)):
+            return None  # The weekday names are unusable.
+        if failing:
+            logger.warning(
+                "fixed_text_translation_partly_english",
+                extra=log_fields(language=language, messages=len(failing), first=problems[0]),
+            )
+        return translation
 
     async def translate_messages(
         self, language: LanguageCode, keys: tuple[Copy, ...], expected_script: str | None

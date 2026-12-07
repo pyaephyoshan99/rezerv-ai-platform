@@ -113,7 +113,7 @@ Rezerv dashboard sets them; the contract is [ai-agent-settings.md](ai-agent-sett
 | `allowed_actions` | Each workflow's blocker, the main menu; `lead_capture` turns the new-lead flow on (`workflows/leads.py`, with `ENABLE_LEAD_CAPTURE`) |
 | `handover_when_upset` | `intent_rules.escalation_reason` |
 | `reply_language` (`client`, `english`) | `orchestrator.py` and `TurnContext.with_language` |
-| `tone` (`friendly`, `professional`, `short_and_simple`) | The reply-writing prompt (`reply_generation_v9`) |
+| `tone` (`friendly`, `professional`, `short_and_simple`) | The reply-writing prompt (`reply_generation_v10`) |
 | `extra_knowledge` | A studio fact with FAQ and location answers (`information/facts.py`) |
 | `privacy_url` | The privacy line under the new-lead consent question (`workflows/leads.py`) |
 
@@ -124,7 +124,9 @@ go to staff, whatever the settings (`intent_rules.ESCALATING_INTENTS`).
 
 A reply is fixed text (`localization/customer_copy.yaml`), a grounded answer written by
 the LLM from trusted facts, or both. The response builder adds the AI disclosure at the
-start of a session, or the STAFF line otherwise.
+start of a session, and the STAFF line to later handoffs and "not understood" replies.
+Class dates in fixed text are written the local way per prewritten language ("Tue 8 Dec,
+09:00", "12月8日（周二）09:00"; `short_dates` in the copy file) and prices as "SGD 350".
 
 When a reply asks the customer to pick (the MENU, a class, a booking to cancel, a credit
 package) or to confirm (YES/NO), it carries `response.choices`: a WhatsApp list or reply

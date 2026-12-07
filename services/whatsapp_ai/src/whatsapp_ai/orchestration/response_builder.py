@@ -2,12 +2,15 @@
 
 Customer-facing AI text is assembled here. The framing is fixed copy; the body may be a
 grounded LLM reply:
-  [studio opening line] [AI disclosure]   <- first AI reply of an AI session only
+  [AI disclosure]                         <- first AI reply of an AI session only
   body or handoff text
-  STAFF instruction                       <- every other AI reply
+  STAFF instruction                       <- later handoffs and "not understood" replies
 
-The disclosure itself tells the customer to type STAFF, so the first reply of a session
-does not repeat the STAFF line. Every reply therefore carries the STAFF instruction once.
+A session that starts with just a greeting gets one welcome message instead, whose
+first line is the studio's opening line when it has one. The disclosure and the welcome
+tell the customer to type STAFF; after that the STAFF line is added only where the AI
+could not help (a handoff, or a message it did not understand), so ordinary answers do
+not repeat it. STAFF works at any time either way.
 """
 
 from dataclasses import replace
@@ -119,7 +122,7 @@ def build_response(
 
     The saved state takes the decision's language and the highest state_version seen.
     A suppressed decision becomes a no_action response; a reply or handoff becomes text
-    with the opening line and disclosure (new session) or the STAFF line (otherwise).
+    with the disclosure (new session) or, where it helps, the STAFF line.
     """
     next_state = decision.next_state.model_copy(
         update={
@@ -201,10 +204,11 @@ def _customer_text(
 ) -> str:
     """Return the full text the customer receives for a reply or handoff.
 
-    A new AI session starts with the studio's opening line (if any) and the AI disclosure;
-    later replies end with the STAFF line instead. The disclosure already contains the
-    STAFF instruction, so it is never said twice. A session that starts with a greeting
-    gets one welcome message instead (`_welcome_text`), so hello is not said three times.
+    A new AI session starts with the AI disclosure, which already greets and contains the
+    STAFF instruction; later handoffs and "not understood" replies end with the STAFF
+    line (`_offers_staff`). A session that starts
+    with a greeting gets one welcome message instead (`_welcome_text`), which is where the
+    studio's opening line appears, so hello is never said twice.
     """
     language = decision.language
     if is_new_session and _is_greeting(decision):
@@ -216,13 +220,20 @@ def _customer_text(
     )
     parts: list[str] = []
     if is_new_session:
-        if opening_line := policy.opening_lines.get(language):
-            parts.append(opening_line)
         parts.append(localized(Copy.DISCLOSURE, language, studio=policy.display_name))
     parts.append(body)
-    if not is_new_session:
+    if not is_new_session and _offers_staff(decision):
         parts.append(localized(Copy.STAFF_INSTRUCTION, language))
     return "\n\n".join(parts)
+
+
+def _offers_staff(decision: Decision) -> bool:
+    """Whether a later reply should repeat the STAFF line: the AI could not help.
+
+    That is a handoff (including tool failures) or the "say it another way" reply to a
+    message it did not understand.
+    """
+    return decision.kind is DecisionKind.HANDOFF or decision.intents[:1] == (Intent.UNKNOWN,)
 
 
 def _is_greeting(decision: Decision) -> bool:

@@ -109,11 +109,11 @@ async def test_unavailable_business_operation_hands_off(harness: OrchestratorHar
 async def test_pricing_answer_uses_real_prices(harness: OrchestratorHarness) -> None:
     harness.tools.prices = [build_price("drop_in", "Drop-in class", "25.00")]
     harness.llm.classifications.append(classification("pricing"))
-    harness.llm.replies.append({"reply": "A drop-in class is 25.00 SGD.", "fact_ids": ["price_0"]})
+    harness.llm.replies.append({"reply": "A drop-in class is SGD 25.", "fact_ids": ["price_0"]})
 
     response = await harness.send("How much is a class?")
 
-    assert "25.00 SGD" in response.response.text
+    assert "SGD 25" in response.response.text
 
 
 async def test_business_tool_failure_hands_off(harness: OrchestratorHarness) -> None:
@@ -133,7 +133,9 @@ async def test_schedule_never_shows_past_occurrences(harness: OrchestratorHarnes
     await harness.send("What classes are on?")
 
     facts = [
-        fact for fact in harness.llm.calls[1].payload["facts"] if fact["id"] != "assistant_identity"
+        fact
+        for fact in harness.llm.calls[1].payload["facts"]
+        if fact["id"] not in ("assistant_identity", "today")
     ]
     assert len(facts) == 1
     assert "2026-11-04" in facts[0]["text"]
@@ -152,4 +154,17 @@ async def test_unusable_requested_date_suggests_upcoming_classes(
     response = await harness.send("Classes on 1 Jan 2020?")
 
     assert "Nothing on that date. Coming up:" in response.response.text
-    assert "Yoga Flow · Wednesday 2026-11-04" in response.response.text
+    assert "Yoga Flow · Wed 4 Nov" in response.response.text
+
+
+async def test_every_written_reply_is_told_today_and_tomorrow(harness: OrchestratorHarness) -> None:
+    harness.llm.classifications.append(classification("business_hours"))
+    harness.llm.replies.append({"reply": "Saturday 08:00-18:00.", "fact_ids": ["hours_5"]})
+
+    await harness.send("when do you open on saturday?")
+
+    facts = harness.llm.calls[1].payload["facts"]
+    assert {
+        "id": "today",
+        "text": "Today at the studio is Tuesday 2026-11-03; tomorrow is Wednesday 2026-11-04.",
+    } in facts

@@ -152,7 +152,7 @@ async def test_failed_language_is_not_retried_on_every_message(
     assert harness.llm.purposes().count("copy_translation") == calls_after_first_message
 
 
-async def test_translation_that_drops_a_command_word_is_rejected(
+async def test_message_that_drops_a_command_word_stays_english_and_the_rest_is_kept(
     harness: OrchestratorHarness,
 ) -> None:
     def drops_staff(payload: dict[str, Any]) -> dict[str, Any]:
@@ -164,7 +164,24 @@ async def test_translation_that_drops_a_command_word_is_rejected(
 
     response = await harness.send(KOREAN_QUESTION)
 
-    assert DISCLOSURE in response.response.text
+    assert DISCLOSURE in response.response.text  # It names STAFF, so it stays English.
+    assert has_fixed_text("ko")
+    assert localized(Copy.MENU_HEADER, "ko").startswith(KOREAN_FILLER)
+
+
+async def test_translation_with_many_broken_messages_is_rejected(
+    harness: OrchestratorHarness,
+) -> None:
+    def drops_placeholders(payload: dict[str, Any]) -> dict[str, Any]:
+        translated = korean_translation(payload)
+        texts = translated["texts"].items()
+        return {"texts": {k: v.replace("{", "").replace("}", "") for k, v in texts}}
+
+    harness.llm.translate = drops_placeholders
+    ask_in_korean(harness)
+
+    await harness.send(KOREAN_QUESTION)
+
     assert not has_fixed_text("ko")
 
 

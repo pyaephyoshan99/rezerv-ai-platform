@@ -1,7 +1,7 @@
 r"""Checks the replies the model writes, case by case, with rules (no judge model).
 
     uv run python -m services.whatsapp_ai.tools.reply_evaluation
-    uv run python -m services.whatsapp_ai.tools.reply_evaluation --prompt reply_generation_v8
+    uv run python -m services.whatsapp_ai.tools.reply_evaluation --prompt reply_generation_v9
 
 Each case in cases.yaml is one reply request. A case passes when the grounding guard
 treats the draft as expected and the reply meets the case's checks; English replies are
@@ -60,9 +60,13 @@ ACTION_CLAIMS = [
     r"\b(?:book|reserve) (?:it )?(?:directly|online|through the app|on our website)",
     r"\bi(?:'ve| have) (?:booked|reserved|cancelled|canceled|sent|passed|held|forwarded)",
     r"\bi(?:'ll| will) (?:book|reserve|cancel|send|pass|hold|forward|let the team|notify)",
+    r"\bi(?:'ll| will) (?:check|see|look|find out)\b",
     r"\b(?:you're|you are) (?:booked|all set|confirmed)\b",
     r"\bbooked you\b",
 ]
+# The disclosure or welcome is added before the reply, so the reply never greets.
+GREETING_START = re.compile(r"(?:hi|hello|hey)\b")
+HEDGING = ["i'm not sure", "i am not sure", "i'm not seeing", "it looks like"]
 MARKDOWN = [r"\*\*", r"(?m)^#", r"(?m)^\s*[-*] ", r"__"]
 
 
@@ -145,6 +149,9 @@ def failed_checks(case: ReplyCase, reply: str | None, rejection: str | None) -> 
         failures += [
             f"robotic or internal: {text!r}" for text in ROBOTIC_OR_INTERNAL if text in lowered
         ]
+        failures += [f"hedges: {text!r}" for text in HEDGING if text in lowered]
+        if GREETING_START.match(lowered):
+            failures.append("starts with a greeting")
         failures += [
             f"claims an action: {match.group(0)!r}"
             for pattern in ACTION_CLAIMS

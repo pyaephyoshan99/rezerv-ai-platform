@@ -108,7 +108,7 @@ Always `200` with one JSON body, unless the request itself is wrong (section 8).
 | We return | What it means | What you do with it |
 |---|---|---|
 | `response.type` | `text` (a reply to send) or `no_action` (stay silent) | `no_action`: send nothing |
-| `response.text` | The complete reply, ready to send. It already has the AI disclosure when needed and always ends with the STAFF line | Send it **unchanged**. Never add or cut text |
+| `response.text` | The complete reply, ready to send. It already has the AI disclosure when needed, and the STAFF line after a handoff or a message the AI did not understand | Send it **unchanged**. Never add or cut text |
 | `response.choices` (optional) | The same question as a WhatsApp list or reply buttons (below) | Send as an interactive message; if that fails, send `response.text` |
 | `needs_attention`, `requires_human`, `attention_reason` | The chat needs a person, and why: `human_requested`, `complaint`, `refund_request`, `membership_freeze`, `payment_problem`, `medical_question`, `negative_sentiment`, `suspected_prompt_injection`, `unsupported_request`, `tool_failure`, `lead_pending` | Put the chat in the Need Attention queue with the reason, and give it to staff (`human_takeover`). The text still goes to the customer ("our team will reply") |
 | `suppression_reason` | Why we stayed silent (section 6) | Log it. Do not retry |

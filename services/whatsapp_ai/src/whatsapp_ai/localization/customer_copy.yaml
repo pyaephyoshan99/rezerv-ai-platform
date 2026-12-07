@@ -554,6 +554,39 @@ weekday_names:
   - Biyernes
   - Sabado
   - Linggo
+# Class dates in fixed text ("Tue 8 Dec, 09:00"), per prewritten language: a pattern with
+# {weekday}, {day}, {month} and {time}, seven short weekday names (Monday first) and
+# twelve short month names (January first). Languages without prewritten text use
+# "weekday YYYY-MM-DD, HH:MM" with the translated weekday name.
+short_dates:
+  en:
+    pattern: '{weekday} {day} {month}, {time}'
+    weekdays: [Mon, Tue, Wed, Thu, Fri, Sat, Sun]
+    months: [Jan, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec]
+  th:
+    pattern: '{weekday} {day} {month} {time}'
+    weekdays: [จ., อ., พ., พฤ., ศ., ส., อา.]
+    months: [ม.ค., ก.พ., มี.ค., เม.ย., พ.ค., มิ.ย., ก.ค., ส.ค., ก.ย., ต.ค., พ.ย., ธ.ค.]
+  zh:
+    pattern: '{month}{day}日（{weekday}）{time}'
+    weekdays: [周一, 周二, 周三, 周四, 周五, 周六, 周日]
+    months: [1月, 2月, 3月, 4月, 5月, 6月, 7月, 8月, 9月, 10月, 11月, 12月]
+  ja:
+    pattern: '{month}{day}日（{weekday}）{time}'
+    weekdays: [月, 火, 水, 木, 金, 土, 日]
+    months: [1月, 2月, 3月, 4月, 5月, 6月, 7月, 8月, 9月, 10月, 11月, 12月]
+  id:
+    pattern: '{weekday} {day} {month}, {time}'
+    weekdays: [Sen, Sel, Rab, Kam, Jum, Sab, Min]
+    months: [Jan, Feb, Mar, Apr, Mei, Jun, Jul, Agu, Sep, Okt, Nov, Des]
+  ms:
+    pattern: '{weekday} {day} {month}, {time}'
+    weekdays: [Isn, Sel, Rab, Kha, Jum, Sab, Ahd]
+    months: [Jan, Feb, Mac, Apr, Mei, Jun, Jul, Ogo, Sep, Okt, Nov, Dis]
+  fil:
+    pattern: '{weekday} {day} {month}, {time}'
+    weekdays: [Lun, Mar, Miy, Huw, Biy, Sab, Lin]
+    months: [Ene, Peb, Mar, Abr, May, Hun, Hul, Ago, Set, Okt, Nob, Dis]
 confirmation_words:
   affirmative:
   - iya

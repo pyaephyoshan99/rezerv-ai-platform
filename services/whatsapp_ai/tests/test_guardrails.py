@@ -180,3 +180,50 @@ def test_time_without_leading_zero_is_grounded() -> None:
 def test_hour_of_a_time_does_not_ground_a_lone_number() -> None:
     result = check("Saturday: 8 spots left.")
     assert result.rejection is GroundingRejection.UNGROUNDED_NUMBER
+
+
+def test_day_of_a_date_written_the_local_way_is_grounded() -> None:
+    facts = [TrustedFact("class_0", "Morning Yoga on Tuesday 2026-12-08 09:00-10:00")]
+    result = check_reply_grounding(
+        "明天（12月8日）09:00 晨间瑜伽",
+        ["class_0"],
+        facts,
+        "zh",
+        customer_text="明天有什么课？",
+        declared_language="zh",
+    )
+    assert result.is_accepted
+
+
+CLASS_FACT = TrustedFact("class_0", "Morning Yoga on Tuesday 2026-12-08 09:00-10:00 at Main Studio")
+
+
+def check_class(reply: str, language: str):
+    """Check a reply grounded in one class fact."""
+    return check_reply_grounding(
+        reply, ["class_0"], [CLASS_FACT], language, customer_text="", declared_language=language
+    )
+
+
+def test_chinese_reply_keeping_the_studio_names_is_accepted() -> None:
+    reply = "明天有这节课：\n09:00-10:00 Morning Yoga，Main Studio"
+
+    assert check_class(reply, Language.CHINESE).is_accepted
+
+
+def test_names_touching_chinese_characters_are_still_names() -> None:
+    assert check_class(
+        "明天在主教室Main Studio上Morning Yoga课，09:00-10:00", Language.CHINESE
+    ).is_accepted
+
+
+def test_english_reply_with_studio_names_is_still_wrong_for_chinese() -> None:
+    result = check_class(
+        "Tomorrow we have Morning Yoga at 09:00-10:00 in Main Studio.", Language.CHINESE
+    )
+
+    assert result.rejection is GroundingRejection.WRONG_LANGUAGE
+
+
+def test_english_reply_made_only_of_names_is_accepted() -> None:
+    assert check_class("Morning Yoga · 09:00-10:00 · Main Studio", Language.ENGLISH).is_accepted

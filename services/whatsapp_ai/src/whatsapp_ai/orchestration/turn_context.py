@@ -158,7 +158,8 @@ class TurnContext:
     ) -> str | None:
         """Return a short reply the LLM writes from these facts, or None.
 
-        The one place a grounded LLM reply is requested: answers to information questions
+        The one place a grounded LLM reply is requested (today's date is always added as a
+        fact): answers to information questions
         and the workflows' explanations ("you're already booked", "nothing on that date"),
         in the customer's language. The grounding guard checks the reply against `facts`.
         None when no writer is set, an LLM limit applies, or the reply is unusable: the
@@ -182,10 +183,23 @@ class TurnContext:
                 intents=intents,
                 language=self.language,
                 tone=self.policy.tone,
-                facts=facts,
+                facts=[*facts, self.today_fact()],
                 customer_text=self.text,
                 recent_messages=self.request.recent_messages,
             )
+        )
+
+    def today_fact(self) -> TrustedFact:
+        """Return today's and tomorrow's date at the studio, for "tomorrow" or "Friday".
+
+        Added to every written reply, so the model never has to guess what day it is.
+        """
+        today = self.studio_local_now.date()
+        tomorrow = today + timedelta(days=1)
+        return TrustedFact(
+            "today",
+            f"Today at the studio is {today:%A} {today.isoformat()}; "
+            f"tomorrow is {tomorrow:%A} {tomorrow.isoformat()}.",
         )
 
     def idempotency_key(self, action: str) -> str:

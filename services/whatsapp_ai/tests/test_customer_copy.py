@@ -2,6 +2,7 @@
 
 import copy
 import re
+from datetime import datetime
 
 import pytest
 import yaml
@@ -11,6 +12,7 @@ from whatsapp_ai.localization.customer_copy import (
     COPY_TABLE,
     WEEKDAY_NAMES,
     Copy,
+    class_date_time,
     localized,
     validate_copy,
 )
@@ -44,6 +46,21 @@ def test_commands_stay_in_english_in_every_language(key: Copy) -> None:
 def test_weekday_names_exist_for_every_language() -> None:
     assert set(WEEKDAY_NAMES) == set(Language)
     assert all(len(names) == 7 for names in WEEKDAY_NAMES.values())
+
+
+@pytest.mark.parametrize(
+    ("language", "expected"),
+    [
+        ("en", "Tue 8 Dec, 09:00"),
+        ("th", "อ. 8 ธ.ค. 09:00"),
+        ("zh", "12月8日（周二）09:00"),
+        ("ja", "12月8日（火）09:00"),
+        ("id", "Sel 8 Des, 09:00"),
+        ("sw", "Tuesday 2026-12-08, 09:00"),  # No prewritten text and no translation yet.
+    ],
+)
+def test_class_dates_are_written_the_local_way(language: str, expected: str) -> None:
+    assert class_date_time(language, datetime(2026, 12, 8, 9, 0)) == expected
 
 
 def test_localized_formats_values() -> None:
@@ -110,6 +127,17 @@ def test_unquoted_yes_parsed_as_boolean_is_reported() -> None:
     )
 
     assert "confirmation_words.affirmative: needs a list of quoted words" in validate_copy(data)
+
+
+def test_short_date_pattern_without_the_day_is_reported() -> None:
+    data = load_copy_file()
+    data["short_dates"]["th"]["pattern"] = "{weekday} {month} {time}"
+    del data["short_dates"]["ms"]["months"][0]
+
+    assert validate_copy(data) == [
+        "short_dates.th.pattern: needs {weekday}, {day}, {month}, {time}",
+        "short_dates.ms.months: needs twelve names, January first",
+    ]
 
 
 def test_unknown_message_key_is_reported() -> None:

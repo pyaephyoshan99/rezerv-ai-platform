@@ -82,12 +82,12 @@ async def test_question_and_booking_answer_first_then_offer_the_classes(
     harness: OrchestratorHarness,
 ) -> None:
     harness.llm.classifications.append(classification("pricing", "book_class"))
-    harness.llm.replies.append({"reply": "A drop-in class is 25.00 SGD.", "fact_ids": ["price_0"]})
+    harness.llm.replies.append({"reply": "A drop-in class is SGD 25.", "fact_ids": ["price_0"]})
 
     response = await harness.send("How much is a class? Also book me into yoga")
 
     text = response.response.text
-    assert text.index("A drop-in class is 25.00 SGD.") < text.index(
+    assert text.index("A drop-in class is SGD 25.") < text.index(
         "Just reply with the number of your choice."
     )
     assert response.intents == [Intent.BOOK_CLASS, Intent.PRICING]  # The acted-on intent first.

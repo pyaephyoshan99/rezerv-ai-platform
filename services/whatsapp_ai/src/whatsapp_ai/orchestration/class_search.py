@@ -147,7 +147,12 @@ def no_match_fact(details: ExtractedDetails, subject: str = "class") -> TrustedF
     if details.time and (requested_time := parse_clock_time(details.time)):
         asked.append(f"time {requested_time:%H:%M}")
     request = f": {', '.join(asked)}" if asked else ""
-    return TrustedFact("no_match", f"No {subject} matches what the customer asked for{request}.")
+    owner = "The customer has" if subject == "booking" else "The studio has"
+    return TrustedFact(
+        "no_match",
+        f"{owner} no {subject} matching what was asked for{request}. This is certain, so "
+        f"the reply says plainly that there is none, never that it is not sure.",
+    )
 
 
 def is_safe_class_name(name: str) -> bool:
