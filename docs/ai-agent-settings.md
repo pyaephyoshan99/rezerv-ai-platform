@@ -5,14 +5,14 @@ studio choose when the WhatsApp AI answers, what it may do, when it hands a chat
 team, and how it sounds. This document says what each team builds so those settings work
 end to end:
 
-- **Rezerv backend:** store the settings and return them in the MCP tool `get_studio_profile`.
+- **Rezerv backend:** store the settings and return them in the MCP tool `get_business_profile` (called `get_studio_profile` before 2026-12-08; see [ask_mcp.md](ask_mcp.md)).
 - **Gateway:** hold messages for the backup time, and pause the AI after staff replies.
 - **WhatsApp AI** (this service): apply the settings. Built; see the end of this document.
 
 Status: **proposed** (2026-11-27). Nothing here is confirmed by Rezerv yet. The field
 names below are the AI's proposal; agree changes before building.
 
-## 1. Rezerv backend: fields in `get_studio_profile`
+## 1. Rezerv backend: fields in `get_business_profile`
 
 Saving the page must change the studio's `policy_version`, as every other policy change
 does: the gateway sends that version with each message and the AI rejects a mismatch.
