@@ -148,6 +148,8 @@ plain text (allowed without a template inside the 24-hour customer-service windo
   text: it lists the options as numbers.
 - A tap on an old list or button, after the question closed, gets a fixed reply ("that
   list has expired", or after a handoff "our team has your message"), never a guess.
+  A Yes on an old booking or cancellation question is checked again and asked anew,
+  with new buttons; it never books or cancels by itself.
 
 Limits: [api-contract.md](api-contract.md), "Response (tappable choices)".
 

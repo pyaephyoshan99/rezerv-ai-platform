@@ -27,6 +27,8 @@ class TurnState(TypedDict):
     # Set when the customer answered something offered earlier.
     choice_id: NotRequired[str]
     confirmation: NotRequired[Confirmation]
+    # Set when YES answers a booking or cancellation question that timed out.
+    expired_yes: NotRequired[bool]
     # Set when the text answers a new lead's name or email question.
     lead_detail: NotRequired[bool]
     # Set by the node that decided the turn; the graph ends as soon as it is present.

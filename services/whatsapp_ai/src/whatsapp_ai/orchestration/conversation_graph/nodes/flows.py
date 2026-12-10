@@ -8,7 +8,9 @@ import logging
 
 from rezerv_common.structured_logging import log_fields
 from whatsapp_ai.integrations.business_tools import BusinessToolError
+from whatsapp_ai.localization.customer_copy import Copy, localized
 from whatsapp_ai.models.decisions import Decision, DecisionKind
+from whatsapp_ai.models.domain import WorkflowState
 from whatsapp_ai.orchestration.conversation_graph.intent_rules import information_intents
 from whatsapp_ai.orchestration.conversation_graph.nodes.base import NodesBase, decided
 from whatsapp_ai.orchestration.conversation_graph.state import TurnState, TurnUpdate
@@ -92,6 +94,28 @@ class FlowNodes(NodesBase):
     async def cancellation_decline(self, state: TurnState) -> TurnUpdate:
         """Cancellation step 3 (NO): decide the "cancellation not made" reply."""
         return decided(cancellation.decline_cancellation(state["context"]))
+
+    # --- A YES after the question timed out -----------------------------------------
+
+    async def check_again(self, state: TurnState) -> TurnUpdate:
+        """YES to a booking or cancellation question that timed out: check it and ask anew.
+
+        Nothing is booked or cancelled on a YES the customer gave to old information. The
+        remembered class or booking is checked again as in step 2 of its flow, and the
+        reply (a fresh YES/NO, or why it is no longer possible) starts by saying so.
+        """
+        context = state["context"]
+        conversation = context.state
+        if conversation.workflow_state is WorkflowState.AWAITING_BOOKING_CONFIRMATION:
+            occurrence_id = conversation.selected_occurrence_id or ""
+            decision = await booking.select_booking_occurrence(context, occurrence_id)
+        else:
+            booking_id = conversation.selected_booking_id or ""
+            decision = await cancellation.select_booking_to_cancel(context, booking_id)
+        if decision.kind is DecisionKind.REPLY and decision.body:
+            checked = localized(Copy.CHECKED_AGAIN, context.language)
+            decision = decision.with_text_before(checked)
+        return decided(decision)
 
     # --- Credit purchase -------------------------------------------------------------
 

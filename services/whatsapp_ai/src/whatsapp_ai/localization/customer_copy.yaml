@@ -203,6 +203,14 @@ messages:
     id: "Maaf, daftar itu sudah kedaluwarsa. Ketik MENU dan saya akan menampilkan pilihannya lagi."
     ms: "Maaf, senarai itu telah tamat tempoh. Taip MENU dan saya akan tunjukkan pilihan sekali lagi."
     fil: "Paumanhin, expired na ang listahang iyon. I-type ang MENU at ipapakita ko ulit ang mga pagpipilian."
+  checked_again:
+    en: "That question timed out, so I checked again:"
+    th: "คำถามนั้นหมดเวลาแล้ว จึงตรวจสอบให้ใหม่อีกครั้ง:"
+    zh: "刚才的问题已超时，我重新为您查了一下："
+    ja: "先ほどの確認は時間切れになったため、もう一度確認しました："
+    id: "Pertanyaan tadi sudah habis waktunya, jadi saya cek ulang:"
+    ms: "Soalan tadi sudah tamat masa, jadi saya semak semula:"
+    fil: "Nag-time out na ang tanong na iyon, kaya tiningnan ko ulit:"
   handoff_waiting:
     en: Our team has your message and will reply here soon.
     th: ทีมงานได้รับข้อความของคุณแล้ว และจะตอบกลับที่นี่เร็ว ๆ นี้

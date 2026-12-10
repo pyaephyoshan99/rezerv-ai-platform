@@ -92,6 +92,10 @@ booking system, and only when the customer has clearly confirmed.
     show "1 (YES) / 2 (NO)". "1"/"YES" or "2"/"NO" only count while a confirmation is
     actually waiting; at other times a number is a menu choice. Tapping a list row or the
     Yes/No button sends the same number, so taps and typing work the same way.
+    A YES/NO question stays open for 10 minutes. A later YES to a booking or
+    cancellation question books or cancels nothing: the AI checks the class or booking
+    again and asks a fresh YES/NO ("That question timed out, so I checked again:"). A
+    later NO gets the usual "not booked" or "not cancelled" reply.
  9. Understanding free text. The AI model reads the message (with recent history) and
     labels it: greeting, opening hours, location, FAQ, class schedule, availability,
     prices, memberships, booking, cancellation, buying credits, wants a person,
