@@ -30,7 +30,7 @@ from whatsapp_ai.llm.reply_generator import GroundedReplyGenerator
 from whatsapp_ai.localization.fixed_text_translations import FixedTextTranslations
 from whatsapp_ai.models.business import CheckoutStatus
 from whatsapp_ai.models.decisions import Decision
-from whatsapp_ai.models.domain import AttentionReason, Intent, WorkflowState
+from whatsapp_ai.models.domain import Intent, WorkflowState
 from whatsapp_ai.orchestration.conversation_graph import edges
 from whatsapp_ai.orchestration.conversation_graph.nodes import ConversationNodes, Node
 from whatsapp_ai.orchestration.conversation_graph.state import TurnState
@@ -107,8 +107,9 @@ class ConversationGraph:
 
         Fixed text for the conversation language is prepared first. LangSmith tracing is
         always disabled. A `BusinessToolError` from any node becomes a handoff with
-        tool_failure. The decision reports every intent of the message, not only the
-        one it acted on.
+        tool_failure, or write_outcome_unknown when a business write of this turn may have
+        happened (`TurnContext.failure_reason`). The decision reports every intent of the
+        message, not only the one it acted on.
         """
         # A conversation already in a translated language (e.g. after a restart) needs its
         # fixed text before commands or menus run.
@@ -131,11 +132,16 @@ class ConversationGraph:
             with tracing_context(enabled=False):
                 final_state = await self._graph.ainvoke({"context": context})
         except BusinessToolError as error:
+            reason = context.failure_reason()
             logger.warning(
                 "business_tool_failed",
-                extra=log_fields(operation=error.operation.value, kind=error.kind.value),
+                extra=log_fields(
+                    operation=error.operation.value,
+                    kind=error.kind.value,
+                    attention_reason=reason.value,
+                ),
             )
-            return context.handoff(AttentionReason.TOOL_FAILURE, None)
+            return context.handoff(reason, None)
         decision = with_every_intent(final_state["decision"], final_state.get("intents", ()))
         decision = leads.ask_consent_instead_of_handoff(final_state["context"], decision)
         if checkout is not None and checkout.status is CheckoutStatus.PENDING:

@@ -14,7 +14,7 @@ async def open_postgres_store(
 ) -> SqlConversationStore:
     """Create the PostgreSQL-backed store and start opening its connection pool.
 
-    Tables are created on first use (`SqlConversationStore.ensure_schema`), not here, so an
+    The schema is migrated on first use (`SqlConversationStore.ensure_schema`), not here, so an
     unreachable database does not stop startup.
     """
     database = PostgresDatabase(database_url, max_pool_size)

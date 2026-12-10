@@ -227,3 +227,26 @@ def test_english_reply_with_studio_names_is_still_wrong_for_chinese() -> None:
 
 def test_english_reply_made_only_of_names_is_accepted() -> None:
     assert check_class("Morning Yoga · 09:00-10:00 · Main Studio", Language.ENGLISH).is_accepted
+
+
+SATURDAY_FACT = TrustedFact("hours_5", "Saturday: 08:00-18:00")
+
+
+@pytest.mark.parametrize(("declared", "accepted"), [("ja", True), ("zh", False)])
+def test_kanji_only_japanese_reply_is_accepted_when_declared_japanese(
+    declared: str, accepted: bool
+) -> None:
+    # Live failure: the model answered "What time do you open on Saturday?" in Japanese
+    # with kanji only, and the reply was handed off as wrong_language.
+    result = check_reply_grounding(
+        "土曜日: 08:00-18:00",
+        ["hours_5"],
+        [SATURDAY_FACT],
+        Language.JAPANESE,
+        customer_text="What time do you open on Saturday?",
+        declared_language=declared,
+    )
+
+    assert result.is_accepted is accepted
+    if not accepted:
+        assert result.rejection is GroundingRejection.WRONG_LANGUAGE

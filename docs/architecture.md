@@ -46,6 +46,12 @@ Gateway ──POST /api/v1/ai/messages──▶ FastAPI
   13  return the observed state_version
 ```
 
+A tool error or the deadline hands off with `tool_failure`, or with
+`write_outcome_unknown` when a booking, cancellation, checkout or lead change was already
+sent to Rezerv in that turn (`orchestration/business_writes.py`): staff then check Rezerv
+before replying. A studio policy whose version differs from the request's is read again
+without the cache before the message is rejected (step 1).
+
 No database transaction is held open across LLM or MCP calls. Each store operation is
 one short transaction.
 
@@ -193,7 +199,8 @@ Other language safeguards:
   prewritten languages also accept local words such as ใช่ or はい.
 - Prompt injection: the pattern guard covers the prewritten languages, and the
   classification model flags attempts in any language (`suspected_prompt_injection`).
-- Reply language: the prewritten languages are checked by script. For any other language,
+- Reply language: the prewritten languages are checked by script (Japanese without kana
+  only when the model declares Japanese, since kanji alone reads as Chinese). For any other language,
   the model declares the language it wrote in and it must match; a non-Latin customer
   script must also match. A customer writing in Latin letters may be romanizing
   ("annyeong"), so the reply may use the language's own script.
@@ -218,6 +225,12 @@ Other language safeguards:
 | `fixed_text_translations` | Machine-translated fixed text per language and English version, with `review_status`. **No customer data.** | Reviewed rows: never (a few KB per language). Unreviewed rows for older English text: one day after the text changes |
 | `conversation_llm_windows` | LLM messages per conversation in the current clock minute and hour, for the rate limits. **No message text.** | Until the window ends |
 | `studio_llm_spend` | Estimated LLM cost per studio and studio-local day, for the daily budget. **No customer data.** | 2 days |
+| `schema_migrations` | The schema migrations applied to this database (`storage/migrations.py`). **No customer data.** | Never |
+
+The schema is built by numbered migrations, applied on the store's first operation in one
+transaction under the PostgreSQL advisory lock. To change it, append a migration; never
+edit a released one, and keep changes additive (old replicas and rollbacks run on the new
+schema). See the rules at the top of `storage/migrations.py`.
 
 A background loop on every replica deletes expired rows every
 `CLEANUP_INTERVAL_SECONDS`. To delete one conversation on request, run:

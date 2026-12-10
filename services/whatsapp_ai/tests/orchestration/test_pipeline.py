@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from services.whatsapp_ai.tests.fakes.fake_llm import classification
+from services.whatsapp_ai.tests.support.factories import build_policy
 from services.whatsapp_ai.tests.support.orchestrator_harness import (
     CHOICES_EXPIRED,
     OrchestratorHarness,
@@ -30,6 +31,44 @@ async def test_policy_version_mismatch_is_rejected(harness: OrchestratorHarness)
         await harness.send("hi", studio_policy_version="policy-v0")
 
     assert rejection.value.reason is RejectionReason.STUDIO_POLICY_MISMATCH
+
+
+async def test_new_policy_version_is_accepted_while_the_old_one_is_cached(
+    tmp_path: Path,
+) -> None:
+    # The studio changed its settings: the gateway already sends the new version while
+    # the cache still holds the old one. The message is processed, not rejected.
+    harness = await OrchestratorHarness(tmp_path, studio_config_cache_seconds=60).start()
+    harness.llm.classifications.extend([classification("greeting"), classification("greeting")])
+    await harness.send("hi")
+    harness.studio_config.policies["studio_101"] = build_policy(policy_version="policy-v2")
+    harness.cache_clock = 10  # Cached 10 s ago: fresh, but past the refresh interval.
+
+    response = await harness.send("hi", studio_policy_version="policy-v2")
+
+    assert response.intents == [Intent.GREETING]
+    assert harness.studio_config.refreshes == 1
+
+
+async def test_wrong_policy_version_is_rejected_after_one_refresh(tmp_path: Path) -> None:
+    harness = await OrchestratorHarness(tmp_path, studio_config_cache_seconds=60).start()
+
+    async def assert_rejected() -> None:
+        with pytest.raises(MessageRejectedError) as rejection:
+            await harness.send("hi", studio_policy_version="policy-v0")
+        assert rejection.value.reason is RejectionReason.STUDIO_POLICY_MISMATCH
+
+    # A policy just read from the source is not read again.
+    await assert_rejected()
+    assert harness.studio_config.lookups == 1
+
+    # Later, one refresh is made, and messages in the next few seconds reuse it.
+    harness.cache_clock = 10
+    await assert_rejected()
+    harness.cache_clock = 12
+    await assert_rejected()
+    assert harness.studio_config.lookups == 2
+    assert harness.studio_config.refreshes == 1
 
 
 async def test_unavailable_studio_config_is_rejected(harness: OrchestratorHarness) -> None:

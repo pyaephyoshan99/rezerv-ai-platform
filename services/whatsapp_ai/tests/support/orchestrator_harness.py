@@ -10,6 +10,10 @@ from services.whatsapp_ai.tests.fakes.fake_business_tools import FakeBusinessToo
 from services.whatsapp_ai.tests.fakes.fake_llm import FakeLLMClient
 from services.whatsapp_ai.tests.fakes.fake_studio_config import FakeStudioConfig
 from services.whatsapp_ai.tests.support.factories import NOW, build_policy, build_request_payload
+from whatsapp_ai.integrations.studio_config import (
+    CachedStudioConfigProvider,
+    StudioConfigProvider,
+)
 from whatsapp_ai.llm.classifier import IntentClassifier
 from whatsapp_ai.llm.reply_generator import GroundedReplyGenerator
 from whatsapp_ai.localization.copy_translator import CopyTranslator
@@ -46,11 +50,22 @@ class OrchestratorHarness:
         decision_timeout_seconds: float = 5,
         llm_limits: LlmLimits | None = None,
         business_tools_configured: bool = True,
+        studio_config_cache_seconds: float | None = None,
     ) -> None:
         self.now: datetime = NOW
         self.llm = FakeLLMClient()
         self.tools = tools if tools is not None else FakeBusinessTools()
         self.studio_config = FakeStudioConfig({"studio_101": policy or build_policy()})
+        # Seconds on the studio config cache's clock; tests move it to age cached policies.
+        self.cache_clock = 0.0
+        # The production cache in front of the fake, when a test needs its behaviour.
+        studio_config: StudioConfigProvider = self.studio_config
+        if studio_config_cache_seconds is not None:
+            studio_config = CachedStudioConfigProvider(
+                self.studio_config,
+                studio_config_cache_seconds,
+                monotonic_clock=lambda: self.cache_clock,
+            )
         self.store = SqlConversationStore(
             SqliteDatabase(str(tmp_path / "orchestrator.db")),
             StoreTimings(
@@ -61,7 +76,7 @@ class OrchestratorHarness:
         )
         self.orchestrator = Orchestrator(
             store=self.store,
-            studio_config=self.studio_config,
+            studio_config=studio_config,
             conversation_graph=ConversationGraph(
                 IntentClassifier(self.llm),
                 GroundedReplyGenerator(self.llm),

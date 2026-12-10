@@ -276,7 +276,9 @@ class McpBusinessTools:
         """
         tool = self._tools.get(operation)
         if tool is None:
-            raise BusinessToolError(BusinessToolErrorKind.UNSUPPORTED, operation)
+            raise BusinessToolError(
+                BusinessToolErrorKind.UNSUPPORTED, operation, request_sent=False
+            )
         return await self._client.call_tool(tool, arguments)
 
 

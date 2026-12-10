@@ -4,7 +4,8 @@ A reply is accepted only when it:
 - cites at least one fact, and only facts that were provided;
 - is written in the expected language: by script for the prewritten languages, and for
   any other language by script where it differs from Latin plus the language the model
-  declares (the script alone cannot tell Spanish from English);
+  declares (the script alone cannot tell Spanish from English). Japanese without kana
+  (kanji only) needs the model to declare Japanese, since it reads as Chinese otherwise;
 - contains no link, email address or number absent from the trusted facts. Every number
   counts, single digits too (spots left and credits are usually one digit), and each is
   compared whole: a "5" is not grounded by the "5" inside "15". A clock time is one
@@ -88,7 +89,9 @@ def check_reply_grounding(
         return GroundingResult(GroundingRejection.UNKNOWN_FACT_ID)
     trusted_text = " ".join(fact.text for fact in facts)
     language_text = _without_fact_names(reply, trusted_text)
-    if not reply_matches_language(language_text, expected_language, customer_text):
+    if not reply_matches_language(
+        language_text, expected_language, customer_text, declared_language
+    ):
         return GroundingResult(GroundingRejection.WRONG_LANGUAGE)
     if not has_prewritten_text(expected_language) and (
         normalize_language_code(declared_language) != expected_language

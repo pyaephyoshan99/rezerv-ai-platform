@@ -288,6 +288,9 @@ cleanup job after a day; reviewed ones are kept.
   ```bash
   python -m whatsapp_ai.cli.delete_conversation --studio-id S --channel whatsapp --conversation-id C
   ```
+- **Database schema:** numbered migrations in
+  `services/whatsapp_ai/src/whatsapp_ai/storage/migrations.py`, applied automatically on
+  first use and recorded in `schema_migrations`. To change the schema, append a migration.
 - **Expired data** is deleted automatically every `CLEANUP_INTERVAL_SECONDS`, including
   unreviewed machine translations of older English text (after a one-day grace period).
 - **LLM token usage and cost:** every `llm_call_completed` line carries the provider's

@@ -38,8 +38,8 @@ class FakeBusinessTools:
     """In-memory BusinessTools scripted through its fields.
 
     Set the fields to the results a test needs. `supported` and `failing` control which
-    operations exist and which raise a transport BusinessToolError; `calls` records every
-    call in order.
+    operations exist and which raise a BusinessToolError of `failure_kind` (transport by
+    default); `calls` records every call in order.
     """
 
     occurrences: list[ClassOccurrence] = field(default_factory=list)
@@ -59,6 +59,7 @@ class FakeBusinessTools:
     memberships: list[MembershipOption] = field(default_factory=list)
     supported: set[BusinessOperation] = field(default_factory=lambda: set(BusinessOperation))
     failing: set[BusinessOperation] = field(default_factory=set)
+    failure_kind: BusinessToolErrorKind = BusinessToolErrorKind.TRANSPORT
     calls: list[ToolCall] = field(default_factory=list)
 
     def supports(self, operation: BusinessOperation) -> bool:
@@ -66,10 +67,10 @@ class FakeBusinessTools:
         return operation in self.supported
 
     def _record(self, operation: BusinessOperation, **arguments: Any) -> None:
-        """Record the call; raise a transport error when the operation is in `failing`."""
+        """Record the call; raise a `failure_kind` error when the operation is in `failing`."""
         self.calls.append(ToolCall(operation, arguments))
         if operation in self.failing:
-            raise BusinessToolError(BusinessToolErrorKind.TRANSPORT, operation)
+            raise BusinessToolError(self.failure_kind, operation)
 
     def calls_to(self, operation: BusinessOperation) -> list[ToolCall]:
         """The recorded calls to one operation."""

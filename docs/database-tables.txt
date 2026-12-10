@@ -1,7 +1,8 @@
 REZERV WHATSAPP AI - DATABASE TABLES EXPLAINED
 ==============================================
 What the WhatsApp AI stores, table by table and column by column.
-Source of truth: services/whatsapp_ai/src/whatsapp_ai/storage/sql_statements.py. Last updated: 2026-11-29.
+Source of truth: services/whatsapp_ai/src/whatsapp_ai/storage/migrations.py (and the
+sql_statements.py it applies). Last updated: 2026-12-10.
 
 Studio settings (including the AI Agent settings) are not stored here: they are read
 from Rezerv with the studio profile on every message (cached for 60 seconds).
@@ -9,7 +10,7 @@ from Rezerv with the studio profile on every message (cached for 60 seconds).
 
 1. THE SHORT VERSION
 --------------------
-The AI Orchestrator has its own small database with 6 tables. It is PostgreSQL in
+The AI Orchestrator has its own small database with 7 tables. It is PostgreSQL in
 staging and production, and SQLite for local development. Both run the same SQL.
 
   Table                       What it remembers                              Kept for
@@ -20,6 +21,7 @@ staging and production, and SQLite for local development. Both run the same SQL.
   fixed_text_translations     Machine translations of fixed English text      Until the text changes
   conversation_llm_windows    LLM messages per conversation (rate limits)     Until the minute/hour ends
   studio_llm_spend            Estimated LLM cost per studio per day (budget)  2 days
+  schema_migrations           Which schema changes were applied               Forever
 
 What is NEVER stored:
   - Customer message text. The gateway keeps the conversation history and sends the
@@ -65,11 +67,17 @@ Expiry and cleanup
     cleanup job every 5 minutes (CLEANUP_INTERVAL_SECONDS) that deletes expired rows.
     Expired rows are also ignored on read, so cleanup timing never changes behavior.
 
-Creation
-  - Tables are created automatically the first time the service touches the
-    database ("CREATE TABLE IF NOT EXISTS"). There is no separate migration step yet
-    (decision D-11). On PostgreSQL an advisory lock stops two servers starting at the
-    same moment from creating them twice.
+Creation and schema changes
+  - The schema is built by numbered migrations (storage/migrations.py), applied
+    automatically the first time the service touches the database. Each migration
+    runs once and is recorded in schema_migrations; all pending ones run in one
+    transaction, so a failed migration changes nothing. On PostgreSQL an advisory lock
+    stops two servers starting at the same moment from applying them twice.
+  - To change the schema, add a migration with the next number; never edit a released
+    one. Changes are additive first (a new nullable column, a new table), because old
+    servers keep running during a deploy and a rollback runs old code on the new schema.
+  - Running migrations at startup is provisional: how Rezerv runs migrations is still
+    open (decision D-11).
 
 Concurrency
   - Every write is one short transaction. No transaction is held open while the LLM
@@ -282,6 +290,17 @@ Concurrency
                                       day is complete in every timezone
 
     Contains no customer data: only a studio id, a date and a number.
+
+
+3.7 schema_migrations
+--------------------
+One row per schema migration applied to this database.
+
+    version         BIGINT            The migration's number (1, 2, 3 ...); the key
+    name            TEXT              A short description, e.g. "initial_tables"
+    applied_at      DOUBLE PRECISION  When it was applied
+
+    Contains no customer data. Rows are never deleted.
 
 
 4. HOW THE TABLES WORK TOGETHER FOR ONE MESSAGE

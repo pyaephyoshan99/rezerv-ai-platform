@@ -25,6 +25,7 @@ from whatsapp_ai.storage.conversation_store import (
     MessageClaim,
     StoredTranslation,
 )
+from whatsapp_ai.storage.migrations import apply_migrations
 
 _MINUTE_SECONDS = 60
 _HOUR_SECONDS = 3600
@@ -44,8 +45,8 @@ class StoreTimings:
 class SqlConversationStore:
     """The `ConversationStore` implementation, shared by PostgreSQL and SQLite.
 
-    Each operation is one short transaction. Tables are created on first use. Timestamps are
-    stored as UTC epoch seconds.
+    Each operation is one short transaction. The schema is migrated on first use.
+    Timestamps are stored as UTC epoch seconds.
     """
 
     def __init__(self, database: SqlDatabase, timings: StoreTimings) -> None:
@@ -54,19 +55,15 @@ class SqlConversationStore:
         self._schema_ready = False
 
     async def create_schema(self) -> None:
-        """Create all tables and indexes if they do not exist.
+        """Bring the schema up to date by applying pending migrations (migrations.py).
 
         On PostgreSQL an advisory lock makes replicas that start together run this in turn.
         """
-        async with self._database.transaction() as transaction:
-            if self._database.schema_lock_statement:
-                await transaction.execute(self._database.schema_lock_statement)
-            for statement in sql.SCHEMA_STATEMENTS:
-                await transaction.execute(statement)
+        await apply_migrations(self._database)
         self._schema_ready = True
 
     async def ensure_schema(self) -> None:
-        """Create the tables on first use, whichever operation comes first.
+        """Migrate the schema on first use, whichever operation comes first.
 
         A database that is unreachable at startup is retried on the next call, so the
         cleanup job, message handling and readiness never depend on startup order.
@@ -357,7 +354,7 @@ class SqlConversationStore:
             )
 
     async def ping(self) -> bool:
-        """Run `SELECT 1`, creating the tables first if needed; return whether it answered."""
+        """Run `SELECT 1`, migrating the schema first if needed; return whether it answered."""
         await self.ensure_schema()
         async with self._database.transaction() as transaction:
             return bool(await transaction.execute("SELECT 1"))

@@ -181,7 +181,7 @@ package, or YES/NO) also carries `response.choices`:
 | `language` | The customer's language as a lowercase ISO 639 code (`en`, `th`, `ko`, `hi`, `es`…), or null. `en`, `th`, `zh`, `ja`, `id`, `ms` and `fil` have prewritten fixed text; any other language gets machine-translated fixed text |
 | `intents` | A list of: greeting, thank_you, faq, class_schedule, class_availability, book_class, cancel_class, my_bookings, buy_credits, credit_balance, membership_info, pricing, business_hours, location, human_request, complaint, refund_request, membership_freeze, payment_problem, medical_question, unknown; empty for commands and menus |
 | `workflow_state` | idle, awaiting_menu_selection, awaiting_class_selection, awaiting_booking_confirmation, awaiting_cancellation_selection, awaiting_cancellation_confirmation, awaiting_credit_package_selection, checkout_link_issued, awaiting_lead_consent, awaiting_lead_name, awaiting_lead_email, human_handoff, completed |
-| `attention_reason` | human_requested, complaint, refund_request, membership_freeze, payment_problem, medical_question, negative_sentiment, suspected_prompt_injection, unsupported_request, tool_failure, lead_pending |
+| `attention_reason` | human_requested, complaint, refund_request, membership_freeze, payment_problem, medical_question, negative_sentiment, suspected_prompt_injection, unsupported_request, tool_failure, write_outcome_unknown, lead_pending |
 | `suppression_reason` | stale_state_version, human_takeover, ai_paused, ai_not_allowed, ai_mode_off, staff_hours, staff_active, duplicate_in_progress, rate_limited, llm_budget_exceeded |
 
 ### Errors
@@ -196,7 +196,7 @@ Every error body has the same shape:
 |---|---|---|
 | 401 | `unauthorized` | Fix the credential; do not retry as is |
 | 403 | `studio_not_authorized` | Studio has no trusted configuration; route to staff |
-| 409 | `studio_policy_mismatch` | Refresh the studio policy version, then retry |
+| 409 | `studio_policy_mismatch` | Refresh the studio policy version, then retry. Before answering 409 the service reads the policy again without its cache, so a 409 means Rezerv's configuration really has another version |
 | 409 | `message_id_conflict` | The `message_id` was already used in another conversation. Do not retry: it is a gateway bug (each WhatsApp message has its own id) |
 | 413 | `request_too_large` | Trim `recent_messages`; the body limit is `MAX_REQUEST_BODY_BYTES` |
 | 422 | `unsupported_input` | Non-text message reached the service; send fixed text instead |
@@ -210,6 +210,12 @@ Every error body has the same shape:
 Model, MCP and deadline failures are **not** HTTP errors. They return `200` with a staff
 handoff and `attention_reason: "tool_failure"`. A question the studio's information does
 not answer is handed off with `unsupported_request` instead.
+
+When the failure comes after a booking, cancellation, checkout or lead change was sent to
+Rezerv (the call timed out or its connection dropped, its answer could not be read, or
+the deadline stopped the turn), the reason is `write_outcome_unknown`: the change may have
+happened although the customer was not told. Staff should check Rezerv before replying.
+A change Rezerv refused (the tool's own error answer) stays `tool_failure`.
 
 ## Correlation IDs
 
