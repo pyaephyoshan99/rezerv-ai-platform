@@ -4,7 +4,7 @@ Run after changing nodes or edges, and commit the result:
 
     uv run python -m services.whatsapp_ai.tests.support.conversation_graph_diagram
 
-services/whatsapp_ai/tests/test_conversation_graph.py fails while the committed diagram is out of date.
+services/whatsapp_ai/tests/orchestration/test_conversation_graph.py fails while the committed diagram is out of date.
 """
 
 from pathlib import Path
