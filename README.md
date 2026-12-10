@@ -167,7 +167,7 @@ The full conversation behaviour (menus, booking, handoffs, languages) is exercis
 the test suite with fakes, for example:
 
 ```bash
-uv run pytest services/whatsapp_ai/tests/test_orchestration_commands.py services/whatsapp_ai/tests/workflows -v
+uv run pytest services/whatsapp_ai/tests/orchestration/test_commands.py services/whatsapp_ai/tests/workflows -v
 ```
 
 PostgreSQL store tests run when `TEST_DATABASE_URL` is set:
@@ -257,7 +257,7 @@ stays English until a usable translation exists
 Translators edit the file, then run:
 
 ```bash
-uv run pytest services/whatsapp_ai/tests/test_customer_copy.py
+uv run pytest services/whatsapp_ai/tests/language/test_customer_copy.py
 ```
 
 The service will not start if a translation is missing, a `{placeholder}` changed, or a
@@ -367,7 +367,11 @@ services/whatsapp_ai/src/whatsapp_ai/       The WhatsApp AI service (python -m w
   storage/                Store interface, conversation SQL, cleanup
   cli/                    Operator command-line tools (delete a conversation's data,
                           review translations, snapshot MCP tools)
-services/whatsapp_ai/tests/                 Offline tests (fakes/, support/, live/)
+services/whatsapp_ai/tests/                 Tests, in folders that mirror the source:
+  api/, orchestration/, workflows/,       one folder per area (workflows/ = booking,
+  integrations/, llm/, language/,         cancellation, credits, leads); fakes/ and
+  storage/, evaluation/                   support/ hold test doubles and helpers;
+  live/                                   opt-in checks against real services
 services/whatsapp_ai/tools/                 Development only, not in the image:
   evaluation/             AI evaluation: synthetic cases and the scoring runner
 services/whatsapp_ai/dev/                   Local config (approved MCP tools), mounted by Compose

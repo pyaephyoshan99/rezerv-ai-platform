@@ -153,4 +153,4 @@ menus and confirmations, read the same for every tone.
 Code: `services/whatsapp_ai/src/whatsapp_ai/models/studio.py` (the fields),
 `orchestration/conversation_gate.py` (when the AI replies), `orchestration/orchestrator.py`
 (members only, English only), `orchestration/conversation_graph/intent_rules.py`
-(always-staff topics, upset). Tests: `services/whatsapp_ai/tests/test_ai_agent_settings.py`.
+(always-staff topics, upset). Tests: `services/whatsapp_ai/tests/orchestration/test_ai_agent_settings.py`.
