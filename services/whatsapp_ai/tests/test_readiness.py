@@ -57,10 +57,9 @@ async def test_one_failing_component_makes_service_not_ready(failing_check) -> N
 
 
 @pytest.mark.anyio
-async def test_hanging_check_times_out_as_not_ready(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("whatsapp_ai.readiness._CHECK_TIMEOUT_SECONDS", 0.01)
+async def test_hanging_check_times_out_as_not_ready() -> None:
     probe = probe_with_all_components_healthy()
-    probe.register(RequiredComponent.MCP_TOOL_CATALOG, hangs)
+    probe.register(RequiredComponent.MCP_TOOL_CATALOG, hangs, timeout_seconds=0.01)
 
     assert await probe.is_ready() is False
 

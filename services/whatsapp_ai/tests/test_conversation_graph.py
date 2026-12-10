@@ -7,6 +7,7 @@ from langsmith import utils as langsmith_utils
 from services.whatsapp_ai.tests.fakes.fake_llm import classification
 from services.whatsapp_ai.tests.support.conversation_graph_diagram import (
     DIAGRAM_PATH,
+    conversation_graph_edges,
     render_conversation_graph_mermaid,
     render_diagram_document,
 )
@@ -26,13 +27,26 @@ def test_every_named_node_is_in_the_graph() -> None:
     assert missing == []
 
 
-def test_every_node_can_reach_the_end() -> None:
-    mermaid = render_conversation_graph_mermaid()
+def test_every_node_is_reachable_from_the_start_and_can_reach_the_end() -> None:
+    edges = conversation_graph_edges()
+    from_start = _reachable(START, edges)
+    to_end = _reachable(END, {(target, source) for source, target in edges})
 
-    for node in Node:
-        assert f"\t{node.value} -" in mermaid, f"{node.value} has no outgoing edge"
-    assert f"{START} --> {Node.COMMANDS.value};" in mermaid
-    assert f"{END}" in mermaid
+    assert [node.value for node in Node if node.value not in from_start] == []
+    assert [node.value for node in Node if node.value not in to_end] == []
+    assert START in to_end
+
+
+def _reachable(origin: str, edges: set[tuple[str, str]]) -> set[str]:
+    """Every node reachable from `origin` along `edges` (origin included)."""
+    seen, waiting = {origin}, [origin]
+    while waiting:
+        node = waiting.pop()
+        for source, target in edges:
+            if source == node and target not in seen:
+                seen.add(target)
+                waiting.append(target)
+    return seen
 
 
 def test_committed_diagram_matches_the_graph() -> None:

@@ -9,6 +9,8 @@ services/whatsapp_ai/tests/test_conversation_graph.py fails while the committed 
 
 from pathlib import Path
 
+from langchain_core.runnables.graph import Graph as DrawableGraph
+
 from services.whatsapp_ai.tests.fakes.fake_llm import FakeLLMClient
 from services.whatsapp_ai.tests.fakes.fake_translation_store import FakeTranslationStore
 from whatsapp_ai.llm.classifier import IntentClassifier
@@ -35,15 +37,25 @@ rules around the graph, see [architecture.md](architecture.md#conversation-graph
 """
 
 
+def conversation_graph_edges() -> set[tuple[str, str]]:
+    """Every (source, target) edge of the compiled graph, conditional edges included."""
+    return {(edge.source, edge.target) for edge in _drawable_graph().edges}
+
+
 def render_conversation_graph_mermaid() -> str:
     """Mermaid source of the compiled graph, drawn with fakes (drawing calls nothing)."""
+    return _drawable_graph().draw_mermaid()
+
+
+def _drawable_graph() -> DrawableGraph:
+    """The compiled graph's structure, built with fakes (nothing is called)."""
     llm = FakeLLMClient()
     nodes = ConversationNodes(
         IntentClassifier(llm),
         InformationAnswers(),
         FixedTextTranslations(CopyTranslator(llm), FakeTranslationStore()),
     )
-    return build_conversation_graph(nodes).get_graph().draw_mermaid()
+    return build_conversation_graph(nodes).get_graph()
 
 
 def render_diagram_document() -> str:
