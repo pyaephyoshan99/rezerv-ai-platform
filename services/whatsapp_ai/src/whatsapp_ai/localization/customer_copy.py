@@ -52,6 +52,7 @@ class Copy(StrEnum):
     CHOICE_NOT_UNDERSTOOD = "choice_not_understood"
     MESSAGE_NOT_UNDERSTOOD = "message_not_understood"
     CHOICES_EXPIRED = "choices_expired"
+    CHECKED_AGAIN = "checked_again"
     HANDOFF_WAITING = "handoff_waiting"
     NO_MATCHING_CLASSES = "no_matching_classes"
     SELECT_CLASS = "select_class"

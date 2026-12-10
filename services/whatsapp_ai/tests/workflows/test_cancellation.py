@@ -1,5 +1,6 @@
 """Cancelling a booking (FR-11): picking it, the backend's terms, confirming."""
 
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -36,6 +37,40 @@ async def test_cancellation_happy_path_shows_backend_terms(harness: Orchestrator
         "booking_id": "bk_1",
         "idempotency_key": "cancellation:studio_101:whatsapp:wamid.cancel",
     }
+
+
+async def test_yes_after_the_question_timed_out_shows_the_terms_again_without_cancelling(
+    harness: OrchestratorHarness,
+) -> None:
+    harness.llm.classifications.append(classification("cancel_class"))
+    await harness.send("Cancel my class")
+    await harness.send("1")
+    harness.now += timedelta(minutes=11)
+
+    response = await harness.send("YES")
+
+    assert harness.tools.calls_to(BusinessOperation.CANCEL_BOOKING) == []
+    assert english(Copy.CHECKED_AGAIN) in response.response.text
+    assert "Free cancellation." in response.response.text
+    assert response.workflow_state is WorkflowState.AWAITING_CANCELLATION_CONFIRMATION
+
+    confirmed = await harness.send("YES", message_id="wamid.cancel_again")
+    assert confirmed.workflow_state is WorkflowState.COMPLETED
+    assert len(harness.tools.calls_to(BusinessOperation.CANCEL_BOOKING)) == 1
+
+
+async def test_no_after_the_question_timed_out_says_nothing_was_cancelled(
+    harness: OrchestratorHarness,
+) -> None:
+    harness.llm.classifications.append(classification("cancel_class"))
+    await harness.send("Cancel my class")
+    await harness.send("1")
+    harness.now += timedelta(minutes=11)
+
+    response = await harness.send("NO")
+
+    assert english(Copy.CANCELLATION_NOT_MADE) in response.response.text
+    assert harness.tools.calls_to(BusinessOperation.CANCEL_BOOKING) == []
 
 
 async def test_a_picked_booking_that_can_no_longer_be_cancelled_is_explained(
