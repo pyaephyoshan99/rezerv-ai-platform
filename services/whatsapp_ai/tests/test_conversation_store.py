@@ -396,7 +396,7 @@ DAY = "2026-11-03"
 async def test_llm_usage_starts_at_zero(store: SqlConversationStore) -> None:
     usage = await store.load_llm_usage(CONVERSATION, DAY, NOW)
 
-    assert usage == LlmUsageCounts(0, 0, 0)
+    assert usage == LlmUsageCounts(0, 0, 0, 0)
 
 
 async def test_llm_usage_counts_messages_and_adds_up_cost(store: SqlConversationStore) -> None:
@@ -405,7 +405,7 @@ async def test_llm_usage_counts_messages_and_adds_up_cost(store: SqlConversation
 
     usage = await store.load_llm_usage(CONVERSATION, DAY, NOW + timedelta(seconds=10))
 
-    assert usage == LlmUsageCounts(2, 2, 500)
+    assert usage == LlmUsageCounts(2, 2, 2, 500)
 
 
 async def test_a_new_minute_starts_again_but_the_hour_keeps_counting(
@@ -419,6 +419,23 @@ async def test_a_new_minute_starts_again_but_the_hour_keeps_counting(
 
     assert usage.conversation_messages_this_minute == 1
     assert usage.conversation_messages_this_hour == 2
+
+
+async def test_the_day_keeps_counting_across_hours_and_starts_again_on_a_new_studio_day(
+    store: SqlConversationStore,
+) -> None:
+    await store.record_llm_usage(CONVERSATION, DAY, 0, NOW)
+    await store.record_llm_usage(CONVERSATION, DAY, 0, NOW + timedelta(hours=3))
+
+    same_day = await store.load_llm_usage(CONVERSATION, DAY, NOW + timedelta(hours=3))
+    next_day = await store.load_llm_usage(CONVERSATION, "2026-11-04", NOW + timedelta(hours=3))
+
+    assert (same_day.conversation_messages_this_hour, same_day.conversation_messages_today) == (
+        1,
+        2,
+    )
+    # The studio-local day decides, not the UTC clock: the caller passes it in.
+    assert next_day.conversation_messages_today == 0
 
 
 async def test_old_windows_are_not_read_as_current(store: SqlConversationStore) -> None:
@@ -460,7 +477,8 @@ async def test_cleanup_deletes_usage_counters_after_their_window(
 
     assert within_minute.deleted_usage_counters == 0
     assert after_hour.deleted_usage_counters == 2  # The minute and the hour row.
-    assert after_spend_retention.deleted_usage_counters == 1  # The studio's day.
+    # The conversation's day row and the studio's day.
+    assert after_spend_retention.deleted_usage_counters == 2
 
 
 async def test_delete_conversation_removes_its_usage_counters_but_not_studio_spend(

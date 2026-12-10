@@ -121,7 +121,8 @@ gets `401`, whatever the payload looks like.
   **Draft, pending gateway agreement:** field names may still change.
 - **LLM limits.** A message that would call the LLM gets `no_action` when its
   conversation already sent `LLM_RATE_LIMIT_PER_MINUTE` (default 10) such messages this
-  clock minute or `LLM_RATE_LIMIT_PER_HOUR` (default 60) this clock hour
+  clock minute, `LLM_RATE_LIMIT_PER_HOUR` (default 60) this clock hour or
+  `LLM_RATE_LIMIT_PER_DAY` (default 100) this studio-local day
   (`suppression_reason: rate_limited`), or when the studio's estimated LLM cost today
   reached `STUDIO_DAILY_LLM_BUDGET_USD` (`llm_budget_exceeded`, off by default). Commands,
   YES/NO and numbered replies in a flow are never limited; a main-menu pick answered by

@@ -6,7 +6,7 @@ shared `SqlDatabase` adapters (rezerv_common.sql).
 
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from rezerv_common.sql import SqlDatabase
 from whatsapp_ai.models.domain import (
@@ -201,12 +201,13 @@ class SqlConversationStore:
     async def load_llm_usage(
         self, key: ConversationKey, studio_day: str, now: datetime
     ) -> LlmUsageCounts:
-        """Return this minute's and hour's LLM messages and the studio's cost on studio_day."""
+        """Return this minute's, hour's and studio_day's LLM messages and the studio's cost."""
         await self.ensure_schema()
         window_parameters = {
             **_conversation_parameters(key),
             "minute_start": _window_start(now, _MINUTE_SECONDS),
             "hour_start": _window_start(now, _HOUR_SECONDS),
+            "day_start": _day_start(studio_day),
         }
         spend_parameters = {"studio_id": key.studio_id, "spend_day": studio_day}
         async with self._database.transaction() as transaction:
@@ -218,31 +219,34 @@ class SqlConversationStore:
         return LlmUsageCounts(
             conversation_messages_this_minute=counts.get("minute", 0),
             conversation_messages_this_hour=counts.get("hour", 0),
+            conversation_messages_today=counts.get("day", 0),
             studio_cost_micro_usd_today=int(spend[0][0]) if spend else 0,
         )
 
     async def record_llm_usage(
         self, key: ConversationKey, studio_day: str, cost_micro_usd: int, now: datetime
     ) -> None:
-        """Count one LLM message in the minute and hour windows and add its cost to the day.
+        """Count one LLM message in the minute, hour and day windows and add its cost to the day.
 
-        Window rows expire when their window ends; daily spend rows are kept for
-        _SPEND_RETENTION so the day is complete in every timezone.
+        Minute and hour rows expire when their window ends; the day row and daily spend
+        rows are kept for _SPEND_RETENTION so the day is complete in every timezone.
         """
         await self.ensure_schema()
+        day_start = _day_start(studio_day)
+        windows = (
+            ("minute", _window_start(now, _MINUTE_SECONDS), _MINUTE_SECONDS),
+            ("hour", _window_start(now, _HOUR_SECONDS), _HOUR_SECONDS),
+            ("day", day_start, _SPEND_RETENTION.total_seconds()),
+        )
         async with self._database.transaction() as transaction:
-            for window_name, window_seconds in (
-                ("minute", _MINUTE_SECONDS),
-                ("hour", _HOUR_SECONDS),
-            ):
-                window_start = _window_start(now, window_seconds)
+            for window_name, window_start, lifetime_seconds in windows:
                 await transaction.execute(
                     sql.COUNT_CONVERSATION_LLM_MESSAGE,
                     {
                         **_conversation_parameters(key),
                         "window_name": window_name,
                         "window_start": window_start,
-                        "expires_at": window_start + window_seconds,
+                        "expires_at": window_start + lifetime_seconds,
                     },
                 )
             await transaction.execute(
@@ -366,6 +370,15 @@ class SqlConversationStore:
 def _epoch(moment: datetime) -> float:
     """Convert a datetime to epoch seconds, the format every timestamp column uses."""
     return moment.timestamp()
+
+
+def _day_start(studio_day: str) -> float:
+    """Return a stable start value for a studio-local day: UTC midnight of that date.
+
+    Only identifies the day's window; the day itself is decided by the caller (studio_day).
+    """
+    day = date.fromisoformat(studio_day)
+    return float((day - date(1970, 1, 1)).days * 86_400)
 
 
 def _window_start(moment: datetime, window_seconds: int) -> float:
