@@ -66,14 +66,85 @@ async def test_parallel_duplicates_process_once(harness: OrchestratorHarness) ->
     assert harness.llm.purposes() == ["classification"]
 
 
-async def test_rapid_messages_in_one_conversation_are_serialized(
-    harness: OrchestratorHarness,
-) -> None:
-    harness.llm.classifications += [classification("greeting"), classification("greeting")]
+async def test_rapid_messages_in_one_conversation_are_serialized(tmp_path: Path) -> None:
+    # Two orchestrators over one database, each with its own connection, like two
+    # replicas. The first message is held inside its decision; the second, sent to the
+    # other replica, must be refused the conversation lease and not start deciding until
+    # the first has finished. Every wait is on an event, bounded by WAIT_SECONDS.
+    first_replica = await OrchestratorHarness(tmp_path).start()
+    second_replica = await OrchestratorHarness(tmp_path).start()
+    events: list[str] = []
+    first_started, release_first, second_started = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    for replica in (first_replica, second_replica):
+        replica.llm.classifications.append(classification("greeting"))
+    _record_decisions(first_replica, "first", events, started=first_started, hold=release_first)
+    _record_decisions(second_replica, "second", events, started=second_started)
+    second_refused = _signal_refused_lease(second_replica)
 
-    responses = await asyncio.gather(harness.send("hi"), harness.send("hello"))
+    first = asyncio.create_task(first_replica.send("hi", message_id="wamid.first"))
+    await asyncio.wait_for(first_started.wait(), WAIT_SECONDS)
+    second = asyncio.create_task(second_replica.send("hello", message_id="wamid.second"))
+    # Refused the lease (correct), or started deciding alongside the first (the bug).
+    await _first_of(second_refused, second_started)
+    assert events == ["first started"]
 
+    release_first.set()
+    responses = await asyncio.wait_for(asyncio.gather(first, second), WAIT_SECONDS)
+
+    assert events == ["first started", "first finished", "second started", "second finished"]
     assert all(response.intents == [Intent.GREETING] for response in responses)
+
+
+WAIT_SECONDS = 5
+
+
+def _record_decisions(
+    harness: OrchestratorHarness,
+    name: str,
+    events: list[str],
+    started: asyncio.Event | None = None,
+    hold: asyncio.Event | None = None,
+) -> None:
+    """Record when the harness's decisions start and finish; optionally hold them open."""
+    decide = harness.orchestrator._conversation_graph.decide
+
+    async def recorded(context):
+        events.append(f"{name} started")
+        if started is not None:
+            started.set()
+        if hold is not None:
+            await hold.wait()
+        decision = await decide(context)
+        events.append(f"{name} finished")
+        return decision
+
+    harness.orchestrator._conversation_graph.decide = recorded
+
+
+async def _first_of(*events: asyncio.Event) -> None:
+    """Wait until any of the events is set, at most WAIT_SECONDS."""
+    waits = [asyncio.create_task(event.wait()) for event in events]
+    done, pending = await asyncio.wait(
+        waits, timeout=WAIT_SECONDS, return_when=asyncio.FIRST_COMPLETED
+    )
+    for wait in pending:
+        wait.cancel()
+    assert done, f"nothing happened within {WAIT_SECONDS} s"
+
+
+def _signal_refused_lease(harness: OrchestratorHarness) -> asyncio.Event:
+    """Return an event set the first time the harness is refused a conversation lease."""
+    refused = asyncio.Event()
+    acquire = harness.store.acquire_conversation_lease
+
+    async def watched(*args, **kwargs):
+        granted = await acquire(*args, **kwargs)
+        if not granted:
+            refused.set()
+        return granted
+
+    harness.store.acquire_conversation_lease = watched
+    return refused
 
 
 async def test_failed_processing_releases_claim_for_retry(harness: OrchestratorHarness) -> None:

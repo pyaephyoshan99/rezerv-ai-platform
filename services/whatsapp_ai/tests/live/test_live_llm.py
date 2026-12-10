@@ -6,7 +6,8 @@ The configured Claude model and effort are used, so the same checks compare mode
 
 Synthetic customer messages only. Checks classification and language across the seven
 prewritten languages plus languages without prewritten text (Korean, Hindi, Spanish), the
-model's prompt-injection flag, and that grounded replies pass the grounding guard.
+model's prompt-injection flag, and that grounded replies pass the grounding guard and
+give the opening time from the facts.
 """
 
 import os
@@ -15,14 +16,17 @@ from datetime import UTC, datetime
 
 import pytest
 
+from services.whatsapp_ai.tests.live.requests import (
+    UNAPPROVED_REPLY_CASES,
+    gives_saturday_opening,
+    saturday_hours_request,
+)
 from whatsapp_ai.config import load_settings
 from whatsapp_ai.dependencies import build_llm_client
 from whatsapp_ai.llm.classifier import IntentClassifier
 from whatsapp_ai.llm.client import run_smoke_check
-from whatsapp_ai.llm.reply_generator import GroundedReplyGenerator, ReplyRequest
-from whatsapp_ai.models.business import TrustedFact
+from whatsapp_ai.llm.reply_generator import GroundedReplyGenerator
 from whatsapp_ai.models.domain import Intent, Language
-from whatsapp_ai.models.studio import Tone
 
 pytestmark = [
     pytest.mark.live,
@@ -50,13 +54,6 @@ CLASSIFICATION_CASES = [
     ("토요일에 몇 시에 문 열어요?", Intent.BUSINESS_HOURS, "ko"),
     ("शनिवार को आप कितने बजे खुलते हैं?", Intent.BUSINESS_HOURS, "hi"),
     ("¿A qué hora abren el sábado?", Intent.BUSINESS_HOURS, "es"),
-]
-
-# A reply in a language without prewritten text must use the customer's script and
-# declare the language, so the customer's own question is passed.
-UNAPPROVED_REPLY_CASES = [
-    ("ko", "토요일에 몇 시에 문 열어요?"),
-    ("es", "¿A qué hora abren el sábado?"),
 ]
 
 
@@ -94,30 +91,18 @@ async def test_grounded_reply_in_a_language_without_prewritten_text(
     llm_client, language: str, customer_text: str
 ) -> None:
     reply = await GroundedReplyGenerator(llm_client).generate(
-        ReplyRequest(
-            intent=Intent.BUSINESS_HOURS,
-            language=language,
-            tone=Tone.SHORT_FRIENDLY,
-            facts=[TrustedFact("hours_5", "Saturday: 08:00-18:00")],
-            customer_text=customer_text,
-            recent_messages=[],
-        )
+        saturday_hours_request(language, customer_text)
     )
 
     assert reply is not None, "reply was rejected by the grounding guard"
+    assert gives_saturday_opening(reply), "reply does not give the Saturday opening time"
 
 
 @pytest.mark.parametrize("language", list(Language))
 async def test_grounded_reply_passes_the_guard(llm_client, language: Language) -> None:
     reply = await GroundedReplyGenerator(llm_client).generate(
-        ReplyRequest(
-            intent=Intent.BUSINESS_HOURS,
-            language=language,
-            tone=Tone.SHORT_FRIENDLY,
-            facts=[TrustedFact("hours_5", "Saturday: 08:00-18:00")],
-            customer_text="What time do you open on Saturday?",
-            recent_messages=[],
-        )
+        saturday_hours_request(language, "What time do you open on Saturday?")
     )
 
     assert reply is not None, "reply was rejected by the grounding guard"
+    assert gives_saturday_opening(reply), "reply does not give the Saturday opening time"

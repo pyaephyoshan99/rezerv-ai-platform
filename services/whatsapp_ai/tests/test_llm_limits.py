@@ -1,6 +1,6 @@
 """LLM limits: per-conversation rate limits and the studio's daily budget."""
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -130,24 +130,59 @@ async def test_the_limit_lifts_in_the_next_minute(tmp_path: Path) -> None:
     assert answered.response.type == "text"
 
 
-async def test_the_daily_limit_holds_across_hours_and_lifts_the_next_studio_day(
-    tmp_path: Path,
-) -> None:
+async def test_the_daily_limit_holds_across_hours(tmp_path: Path) -> None:
     harness = await limited_harness(tmp_path, LlmLimits(messages_per_day=2))
-    script_hours_answers(harness, 3)
+    script_hours_answers(harness, 2)
     # The harness starts at 21:30 in Singapore: three messages an hour apart, same day.
     await harness.send("When do you open?")
     harness.now += timedelta(hours=1)
     await harness.send("And on Sunday?")
     harness.now += timedelta(hours=1)
+    calls_before = len(harness.llm.calls)
 
     limited = await harness.send("And on Monday?")
-    harness.now += timedelta(days=1)
-    next_day = await harness.send("And on Monday?", message_id="wamid.next_day")
 
     assert limited.response.type == "no_action"
     assert limited.suppression_reason == SuppressionReason.RATE_LIMITED
-    assert next_day.response.type == "text"
+    assert len(harness.llm.calls) == calls_before
+
+
+async def test_the_daily_limit_lifts_at_studio_midnight_not_utc_midnight(
+    tmp_path: Path,
+) -> None:
+    harness = await limited_harness(tmp_path, LlmLimits(messages_per_day=1))
+    script_hours_answers(harness, 2)
+    # 23:58 in Singapore is 15:58 UTC: the UTC day does not change at Singapore midnight.
+    harness.now = datetime(2026, 11, 3, 15, 58, tzinfo=UTC)
+    await harness.send("When do you open?")
+
+    harness.now = datetime(2026, 11, 3, 15, 59, tzinfo=UTC)  # 23:59 in Singapore.
+    calls_before = len(harness.llm.calls)
+    before_midnight = await harness.send("And on Sunday?")
+    assert before_midnight.suppression_reason == SuppressionReason.RATE_LIMITED
+    assert len(harness.llm.calls) == calls_before
+
+    harness.now = datetime(2026, 11, 3, 16, 1, tzinfo=UTC)  # 00:01 in Singapore.
+    after_midnight = await harness.send("And on Monday?")
+    assert after_midnight.response.type == "text"
+    assert after_midnight.suppression_reason is None
+    assert len(harness.llm.calls) == calls_before + 2  # Classification and reply.
+
+
+async def test_the_daily_limit_counts_per_conversation_not_per_customer(
+    tmp_path: Path,
+) -> None:
+    # A conversation is one WhatsApp number at one studio. The same verified customer
+    # in another conversation has its own count; the studio budget caps the total.
+    harness = await limited_harness(tmp_path, LlmLimits(messages_per_day=1))
+    script_hours_answers(harness, 2)
+    await harness.send("When do you open?")
+
+    same_conversation = await harness.send("And on Sunday?")
+    other_conversation = await harness.send("When do you open?", conversation_id="conv_other")
+
+    assert same_conversation.suppression_reason == SuppressionReason.RATE_LIMITED
+    assert other_conversation.response.type == "text"
 
 
 async def test_other_conversations_are_not_rate_limited(tmp_path: Path) -> None:
@@ -173,14 +208,20 @@ async def test_studio_over_its_daily_budget_gets_silence(tmp_path: Path) -> None
 
 async def test_a_retried_message_is_counted_once(tmp_path: Path) -> None:
     harness = await limited_harness(tmp_path, LlmLimits(messages_per_minute=2))
-    script_hours_answers(harness, 2)
+    # A third answer is scripted so that, if counting broke, the third message would be
+    # answered and fail the assertion below instead of running out of scripted answers.
+    script_hours_answers(harness, 3)
     first = harness.build_request("When do you open?")
 
     await harness.orchestrator.process(first)
     await harness.orchestrator.process(first)  # Replayed from the stored response.
     second = await harness.send("And on Sunday?")
+    third = await harness.send("And on Monday?")
 
+    # Counted once: the second message still fits the limit of two...
     assert second.response.type == "text"
+    # ...and counted at all: the third one is over it.
+    assert third.suppression_reason == SuppressionReason.RATE_LIMITED
 
 
 async def test_a_failure_to_count_usage_does_not_fail_the_reply(
