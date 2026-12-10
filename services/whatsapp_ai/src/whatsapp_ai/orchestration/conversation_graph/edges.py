@@ -56,6 +56,7 @@ PENDING_REPLY_DESTINATIONS = [
     END,
     Node.CLASSIFY,
     Node.CHOICE_NOT_UNDERSTOOD,
+    Node.CHECK_AGAIN,
     *_SELECTION_NODES.values(),
     *(node for pair in _CONFIRMATION_NODES.values() for node in pair),
     *_LEAD_DETAIL_NODES.values(),
@@ -84,7 +85,8 @@ def after_pending_reply(state: TurnState) -> str:
     """Route after pending_reply: end, answer an offered step, or classify the text.
 
     Returns END when pending_reply decided; the name or email node for a new lead's
-    answer; the matching YES/NO node for a confirmation; the selection node for the
+    answer; check_again for YES to a question that timed out; the matching YES/NO node
+    for a confirmation; the selection node for the
     purpose of the offered choices (choice_not_understood when the purpose is unknown)
     for a picked number; otherwise classify.
     """
@@ -92,6 +94,8 @@ def after_pending_reply(state: TurnState) -> str:
         return END
     if "lead_detail" in state:
         return _LEAD_DETAIL_NODES[state["context"].state.workflow_state]
+    if "expired_yes" in state:
+        return Node.CHECK_AGAIN
     if "confirmation" in state:
         return confirmation_node(state)
     if "choice_id" in state:

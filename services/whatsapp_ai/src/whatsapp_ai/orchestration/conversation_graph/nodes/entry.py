@@ -73,7 +73,9 @@ class EntryNodes(NodesBase):
         the answer), `confirmation` while a confirmation is pending, or `choice_id` for a
         valid number while choices are pending. Decides a fixed reply for a number out of
         range, a number or confirmation after its choices expired, or a number with nothing
-        pending. Any other text clears pending steps (idle state) so classify starts fresh.
+        pending. A YES/NO to a booking or cancellation question that timed out returns
+        `expired_yes` or `confirmation` (see `_number_or_yes_with_nothing_pending`). Any
+        other text clears pending steps (idle state) so classify starts fresh.
         """
         context = state["context"]
         conversation = context.state
@@ -191,22 +193,43 @@ def _number_or_yes_with_nothing_pending(context: TurnContext) -> TurnUpdate | No
     """Nothing is pending: answer a number or YES/NO with fixed text, never a guess.
 
     Usually a tap on an old list or button. Right after a handoff the customer is told
-    the team has their message (and the chat stays handed off); otherwise that the list
-    has expired, for any number and for a YES/NO whose question expired. Returns None
-    for any other text.
+    the team has their message (and the chat stays handed off). A YES/NO to a booking or
+    cancellation question that timed out is passed on: `expired_yes` for YES (checked
+    again and asked anew), `confirmation` for NO. Any other number or expired YES/NO gets
+    "that list has expired". Returns None for any other text.
     """
     conversation = context.state
     number = parse_menu_number(context.text)
-    is_confirmation = _confirmation_in(context) is not None
+    confirmation = _confirmation_in(context)
     if conversation.workflow_state is WorkflowState.HUMAN_HANDOFF and (
-        number is not None or is_confirmation
+        number is not None or confirmation is not None
     ):
         body = localized(Copy.HANDOFF_WAITING, context.language)
         return decided(context.reply(None, body, conversation))
-    expired_confirmation = is_confirmation and conversation.choices_have_expired(context.now)
+    expired_confirmation = confirmation is not None and conversation.choices_have_expired(
+        context.now
+    )
+    if expired_confirmation and _can_check_again(context):
+        # YES: check the class or booking again and ask anew. NO: nothing was going to
+        # happen anyway, so the flow's usual "not made" reply fits.
+        if confirmation is Confirmation.YES:
+            return {"expired_yes": True}
+        return {"confirmation": confirmation}
     if number is not None or expired_confirmation:
         return decided(context.reply(None, localized(Copy.CHOICES_EXPIRED, context.language)))
     return None
+
+
+def _can_check_again(context: TurnContext) -> bool:
+    """Whether the timed-out question was about a booking or cancellation still remembered."""
+    conversation = context.state
+    match conversation.workflow_state:
+        case WorkflowState.AWAITING_BOOKING_CONFIRMATION:
+            return conversation.selected_occurrence_id is not None
+        case WorkflowState.AWAITING_CANCELLATION_CONFIRMATION:
+            return conversation.selected_booking_id is not None
+        case _:
+            return False
 
 
 def _asks_to_rephrase(context: TurnContext, classification: ClassificationResult) -> bool:

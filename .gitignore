@@ -25,3 +25,6 @@ __pycache__/
 whatsapp_poc.py
 local_mcp_tools.json
 rate_test.sh
+
+# Private review notes; this repository is public
+review.md

@@ -36,6 +36,7 @@ graph TD;
 	cancellation_select(cancellation_select)
 	cancellation_confirm(cancellation_confirm)
 	cancellation_decline(cancellation_decline)
+	check_again(check_again)
 	credits_start(credits_start)
 	credits_select(credits_select)
 	lead_consent_given(lead_consent_given)
@@ -72,6 +73,7 @@ graph TD;
 	pending_reply -.-> cancellation_confirm;
 	pending_reply -.-> cancellation_decline;
 	pending_reply -.-> cancellation_select;
+	pending_reply -.-> check_again;
 	pending_reply -.-> choice_not_understood;
 	pending_reply -.-> classify;
 	pending_reply -.-> credits_select;
@@ -88,6 +90,7 @@ graph TD;
 	cancellation_decline --> __end__;
 	cancellation_select --> __end__;
 	cancellation_start --> __end__;
+	check_again --> __end__;
 	choice_not_understood --> __end__;
 	credits_select --> __end__;
 	credits_start --> __end__;

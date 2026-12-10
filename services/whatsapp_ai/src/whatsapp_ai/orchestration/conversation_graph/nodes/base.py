@@ -36,6 +36,8 @@ class Node(StrEnum):
     CANCELLATION_SELECT = "cancellation_select"
     CANCELLATION_CONFIRM = "cancellation_confirm"
     CANCELLATION_DECLINE = "cancellation_decline"
+    # YES to a booking or cancellation question that timed out: check again, ask anew.
+    CHECK_AGAIN = "check_again"
     # Credit purchase flow.
     CREDITS_START = "credits_start"
     CREDITS_SELECT = "credits_select"

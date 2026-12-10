@@ -86,14 +86,55 @@ async def test_hand_back_without_ai_call_during_takeover_drops_confirmation(
     assert harness.tools.calls_to(BusinessOperation.CREATE_BOOKING) == []
 
 
-async def test_expired_confirmation_is_not_authorization(harness: OrchestratorHarness) -> None:
+async def test_yes_after_the_question_timed_out_checks_the_class_again_and_asks_anew(
+    harness: OrchestratorHarness,
+) -> None:
     await start_booking(harness)
     await harness.send("1")
+    checks_before = len(harness.tools.calls_to(BusinessOperation.CHECK_AVAILABILITY))
     harness.now += timedelta(minutes=11)
 
     response = await harness.send("YES")
 
-    assert "expired" in response.response.text
+    assert harness.tools.calls_to(BusinessOperation.CREATE_BOOKING) == []
+    assert len(harness.tools.calls_to(BusinessOperation.CHECK_AVAILABILITY)) == checks_before + 1
+    assert english(Copy.CHECKED_AGAIN) in response.response.text
+    assert "Yoga Flow · Wed 4 Nov, 09:30" in response.response.text
+    assert response.workflow_state is WorkflowState.AWAITING_BOOKING_CONFIRMATION
+    assert response.response.choices is not None
+
+    confirmed = await harness.send("YES", message_id="wamid.yes_again")
+    assert confirmed.workflow_state is WorkflowState.COMPLETED
+    assert len(harness.tools.calls_to(BusinessOperation.CREATE_BOOKING)) == 1
+
+
+async def test_yes_after_the_question_timed_out_explains_a_class_that_filled_up(
+    harness: OrchestratorHarness,
+) -> None:
+    await start_booking(harness)
+    await harness.send("1")
+    harness.now += timedelta(minutes=11)
+    harness.tools.spots_by_occurrence["occ_1"] = 0
+    harness.llm.replies.append(written("Sorry, Yoga Flow just filled up.", "class", "reason"))
+
+    response = await harness.send("YES")
+
+    assert english(Copy.CHECKED_AGAIN) in response.response.text
+    assert "Sorry, Yoga Flow just filled up." in response.response.text
+    assert response.workflow_state is not WorkflowState.AWAITING_BOOKING_CONFIRMATION
+    assert harness.tools.calls_to(BusinessOperation.CREATE_BOOKING) == []
+
+
+async def test_no_after_the_question_timed_out_says_nothing_was_booked(
+    harness: OrchestratorHarness,
+) -> None:
+    await start_booking(harness)
+    await harness.send("1")
+    harness.now += timedelta(minutes=11)
+
+    response = await harness.send("NO")
+
+    assert english(Copy.BOOKING_NOT_MADE) in response.response.text
     assert harness.tools.calls_to(BusinessOperation.CREATE_BOOKING) == []
 
 
@@ -117,7 +158,7 @@ async def test_booking_can_be_declined_with_2(harness: OrchestratorHarness) -> N
     assert harness.tools.calls_to(BusinessOperation.CREATE_BOOKING) == []
 
 
-async def test_expired_confirmation_answered_with_1_is_not_authorization(
+async def test_1_after_the_question_timed_out_asks_anew_without_booking(
     harness: OrchestratorHarness,
 ) -> None:
     await start_booking(harness)
@@ -126,7 +167,8 @@ async def test_expired_confirmation_answered_with_1_is_not_authorization(
 
     response = await harness.send("1")
 
-    assert "expired" in response.response.text
+    assert english(Copy.CHECKED_AGAIN) in response.response.text
+    assert response.workflow_state is WorkflowState.AWAITING_BOOKING_CONFIRMATION
     assert harness.tools.calls_to(BusinessOperation.CREATE_BOOKING) == []
 
 
