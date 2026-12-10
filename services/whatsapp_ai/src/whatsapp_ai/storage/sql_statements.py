@@ -97,7 +97,8 @@ LOAD_CONVERSATION_LLM_WINDOWS = """
     WHERE studio_id = %(studio_id)s AND channel = %(channel)s
       AND conversation_id = %(conversation_id)s
       AND ((window_name = 'minute' AND window_start = %(minute_start)s)
-        OR (window_name = 'hour' AND window_start = %(hour_start)s))
+        OR (window_name = 'hour' AND window_start = %(hour_start)s)
+        OR (window_name = 'day' AND window_start = %(day_start)s))
 """
 
 # Counts up within the same window and starts again at 1 in a new one. Atomic, so

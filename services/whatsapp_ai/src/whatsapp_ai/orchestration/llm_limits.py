@@ -25,18 +25,20 @@ logger = logging.getLogger(__name__)
 class LlmLimits:
     """The configured limits; None turns a limit off (as in tests).
 
-    In a deployment the per-minute and per-hour limits are always set (config.py); only
-    the studio budget can be left off.
+    In a deployment the per-minute, per-hour and per-day limits are always set
+    (config.py); only the studio budget can be left off.
 
     Attributes:
         messages_per_minute: LLM messages one conversation may send per clock minute.
         messages_per_hour: LLM messages one conversation may send per clock hour.
+        messages_per_day: LLM messages one conversation may send per studio-local day.
         studio_daily_budget_micro_usd: Estimated LLM cost one studio may reach per
             studio-local day, in micro-dollars.
     """
 
     messages_per_minute: int | None = None
     messages_per_hour: int | None = None
+    messages_per_day: int | None = None
     studio_daily_budget_micro_usd: int | None = None
 
     @property
@@ -47,6 +49,7 @@ class LlmLimits:
             for limit in (
                 self.messages_per_minute,
                 self.messages_per_hour,
+                self.messages_per_day,
                 self.studio_daily_budget_micro_usd,
             )
         )
@@ -62,6 +65,8 @@ class LlmLimits:
         if _is_reached(usage.conversation_messages_this_minute, self.messages_per_minute):
             return SuppressionReason.RATE_LIMITED
         if _is_reached(usage.conversation_messages_this_hour, self.messages_per_hour):
+            return SuppressionReason.RATE_LIMITED
+        if _is_reached(usage.conversation_messages_today, self.messages_per_day):
             return SuppressionReason.RATE_LIMITED
         return None
 

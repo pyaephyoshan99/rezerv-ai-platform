@@ -65,12 +65,14 @@ class LlmUsageCounts:
         conversation_messages_this_minute: Messages in this conversation that called the
             LLM in the current clock minute (UTC).
         conversation_messages_this_hour: The same for the current clock hour (UTC).
+        conversation_messages_today: The same for the given studio-local day.
         studio_cost_micro_usd_today: Estimated LLM cost of the whole studio on the given
             studio-local day, in micro-dollars.
     """
 
     conversation_messages_this_minute: int
     conversation_messages_this_hour: int
+    conversation_messages_today: int
     studio_cost_micro_usd_today: int
 
 
@@ -167,11 +169,11 @@ class ConversationStore(TranslationStore, Protocol):
     async def load_llm_usage(
         self, key: ConversationKey, studio_day: str, now: datetime
     ) -> LlmUsageCounts:
-        """Return the conversation's LLM messages this minute and hour, and the studio's cost.
+        """Return the conversation's LLM messages this minute, hour and day, and the studio's cost.
 
         Args:
             key: The conversation.
-            studio_day: The studio-local date (YYYY-MM-DD) the daily cost belongs to.
+            studio_day: The studio-local date (YYYY-MM-DD) the daily count and cost belong to.
             now: The current time; minute and hour windows are clock windows in UTC.
         """
         ...

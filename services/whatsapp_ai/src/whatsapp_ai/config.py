@@ -104,9 +104,11 @@ class Settings(BaseSettings):
     llm_output_price_per_million: Decimal | None = Field(default=None, ge=0)
 
     # --- LLM limits (only messages that call the LLM count) --------------------------
-    # Per conversation and clock minute / hour; a reached limit silences the AI.
+    # Per conversation and clock minute / hour / studio-local day; a reached limit
+    # silences the AI.
     llm_rate_limit_per_minute: int = Field(default=10, ge=1)
     llm_rate_limit_per_hour: int = Field(default=60, ge=1)
+    llm_rate_limit_per_day: int = Field(default=100, ge=1)
     # Estimated LLM cost one studio may reach per studio-local day; empty means no cap.
     # Required in staging and production (5 USD is the agreed default). Needs the LLM
     # prices above, since the cost is estimated from them.
@@ -175,6 +177,8 @@ class Settings(BaseSettings):
             problems.append("STUDIO_DAILY_LLM_BUDGET_USD requires the LLM prices to be set")
         if self.llm_rate_limit_per_hour < self.llm_rate_limit_per_minute:
             problems.append("LLM_RATE_LIMIT_PER_HOUR must not be below LLM_RATE_LIMIT_PER_MINUTE")
+        if self.llm_rate_limit_per_day < self.llm_rate_limit_per_hour:
+            problems.append("LLM_RATE_LIMIT_PER_DAY must not be below LLM_RATE_LIMIT_PER_HOUR")
         if problems:
             raise ValueError("; ".join(problems))
         return self

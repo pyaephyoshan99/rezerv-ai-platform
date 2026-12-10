@@ -297,9 +297,10 @@ cleanup job after a day; reviewed ones are kept.
   `LLM_INPUT_PRICE_PER_MILLION` and `LLM_OUTPUT_PRICE_PER_MILLION` (USD per 1M tokens) to
   also log an estimated `llm_cost_micro_usd` (1 USD = 1,000,000). This is for monitoring
   only, not billing.
-- **LLM limits:** a conversation may send `LLM_RATE_LIMIT_PER_MINUTE` (default 10) and
-  `LLM_RATE_LIMIT_PER_HOUR` (default 60) messages that call the LLM; after that the AI
-  stays silent (`suppression_reason: rate_limited`) until the clock minute or hour
+- **LLM limits:** a conversation may send `LLM_RATE_LIMIT_PER_MINUTE` (default 10),
+  `LLM_RATE_LIMIT_PER_HOUR` (default 60) and `LLM_RATE_LIMIT_PER_DAY` (default 100, per
+  studio-local day) messages that call the LLM; after that the AI stays silent
+  (`suppression_reason: rate_limited`) until the clock minute, hour or studio day
   changes. `STUDIO_DAILY_LLM_BUDGET_USD` caps a studio's estimated LLM cost per local day
   (`llm_budget_exceeded`, off by default, needs the prices above). Commands, YES/NO and
   numbered replies in a flow always work; a main-menu pick answered by the LLM is limited

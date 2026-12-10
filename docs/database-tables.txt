@@ -236,8 +236,10 @@ Concurrency
 
 3.5 conversation_llm_windows
     Counts how many messages in a conversation called the LLM in the current clock
-    minute and clock hour, for the rate limits (LLM_RATE_LIMIT_PER_MINUTE, default 10,
-    and LLM_RATE_LIMIT_PER_HOUR, default 60). Two rows per active conversation at most.
+    minute, clock hour and studio-local day, for the rate limits
+    (LLM_RATE_LIMIT_PER_MINUTE, default 10, LLM_RATE_LIMIT_PER_HOUR, default 60, and
+    LLM_RATE_LIMIT_PER_DAY, default 100). Three rows per active conversation at most; the
+    day row is kept for two days, like studio_llm_spend.
 
     Primary key: (studio_id, channel, conversation_id, window_name)
     Index:       expires_at (cleanup)

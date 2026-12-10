@@ -252,5 +252,6 @@ def llm_limits(settings: Settings) -> LlmLimits:
     return LlmLimits(
         messages_per_minute=settings.llm_rate_limit_per_minute,
         messages_per_hour=settings.llm_rate_limit_per_hour,
+        messages_per_day=settings.llm_rate_limit_per_day,
         studio_daily_budget_micro_usd=int(budget * 1_000_000) if budget is not None else None,
     )

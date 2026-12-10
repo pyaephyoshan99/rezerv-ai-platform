@@ -217,13 +217,16 @@ def test_production_needs_no_llm_base_url(make_settings: SettingsFactory) -> Non
     assert settings.is_llm_configured
 
 
-def test_llm_rate_limits_default_to_ten_a_minute_and_sixty_an_hour(
+def test_llm_rate_limits_default_to_ten_a_minute_sixty_an_hour_and_a_hundred_a_day(
     make_settings: SettingsFactory,
 ) -> None:
     limits = llm_limits(make_settings())
 
     assert limits == LlmLimits(
-        messages_per_minute=10, messages_per_hour=60, studio_daily_budget_micro_usd=None
+        messages_per_minute=10,
+        messages_per_hour=60,
+        messages_per_day=100,
+        studio_daily_budget_micro_usd=None,
     )
 
 
@@ -247,3 +250,8 @@ def test_hourly_rate_limit_must_not_be_below_the_minute_limit(
 ) -> None:
     with pytest.raises(ConfigurationError, match="LLM_RATE_LIMIT_PER_HOUR"):
         make_settings(llm_rate_limit_per_minute=20, llm_rate_limit_per_hour=10)
+
+
+def test_daily_rate_limit_must_not_be_below_the_hour_limit(make_settings: SettingsFactory) -> None:
+    with pytest.raises(ConfigurationError, match="LLM_RATE_LIMIT_PER_DAY"):
+        make_settings(llm_rate_limit_per_hour=60, llm_rate_limit_per_day=50)

@@ -14,19 +14,24 @@ from whatsapp_ai.storage.conversation_store import LlmUsageCounts
 
 pytestmark = pytest.mark.anyio
 
-LIMITS = LlmLimits(messages_per_minute=2, messages_per_hour=3, studio_daily_budget_micro_usd=1000)
+LIMITS = LlmLimits(
+    messages_per_minute=2,
+    messages_per_hour=3,
+    messages_per_day=4,
+    studio_daily_budget_micro_usd=1000,
+)
 
 
-def usage(minute: int = 0, hour: int = 0, cost: int = 0) -> LlmUsageCounts:
-    """Usage counts: messages this minute and hour, and the studio's cost today in micro-USD."""
-    return LlmUsageCounts(minute, hour, cost)
+def usage(minute: int = 0, hour: int = 0, day: int = 0, cost: int = 0) -> LlmUsageCounts:
+    """Usage counts: messages this minute, hour and day, and the studio's cost in micro-USD."""
+    return LlmUsageCounts(minute, hour, day, cost)
 
 
 # --- The rules ---------------------------------------------------------------------------
 
 
 def test_usage_below_every_limit_is_allowed() -> None:
-    assert LIMITS.reached_by(usage(minute=1, hour=2, cost=999)) is None
+    assert LIMITS.reached_by(usage(minute=1, hour=2, day=3, cost=999)) is None
 
 
 @pytest.mark.parametrize(
@@ -34,6 +39,7 @@ def test_usage_below_every_limit_is_allowed() -> None:
     [
         (usage(minute=2, hour=2), SuppressionReason.RATE_LIMITED),
         (usage(minute=0, hour=3), SuppressionReason.RATE_LIMITED),
+        (usage(minute=0, hour=0, day=4), SuppressionReason.RATE_LIMITED),
         (usage(cost=1000), SuppressionReason.LLM_BUDGET_EXCEEDED),
         # The studio budget wins: it applies to every conversation of the studio.
         (usage(minute=2, hour=3, cost=1000), SuppressionReason.LLM_BUDGET_EXCEEDED),
@@ -49,7 +55,7 @@ def test_no_limits_are_inactive_and_allow_everything() -> None:
     limits = LlmLimits()
 
     assert not limits.is_active
-    assert limits.reached_by(usage(minute=10**6, hour=10**6, cost=10**9)) is None
+    assert limits.reached_by(usage(minute=10**6, hour=10**6, day=10**6, cost=10**9)) is None
 
 
 # --- In the pipeline ---------------------------------------------------------------------
@@ -122,6 +128,26 @@ async def test_the_limit_lifts_in_the_next_minute(tmp_path: Path) -> None:
     answered = await harness.send("When do you open on Sunday?")
 
     assert answered.response.type == "text"
+
+
+async def test_the_daily_limit_holds_across_hours_and_lifts_the_next_studio_day(
+    tmp_path: Path,
+) -> None:
+    harness = await limited_harness(tmp_path, LlmLimits(messages_per_day=2))
+    script_hours_answers(harness, 3)
+    # The harness starts at 21:30 in Singapore: three messages an hour apart, same day.
+    await harness.send("When do you open?")
+    harness.now += timedelta(hours=1)
+    await harness.send("And on Sunday?")
+    harness.now += timedelta(hours=1)
+
+    limited = await harness.send("And on Monday?")
+    harness.now += timedelta(days=1)
+    next_day = await harness.send("And on Monday?", message_id="wamid.next_day")
+
+    assert limited.response.type == "no_action"
+    assert limited.suppression_reason == SuppressionReason.RATE_LIMITED
+    assert next_day.response.type == "text"
 
 
 async def test_other_conversations_are_not_rate_limited(tmp_path: Path) -> None:
