@@ -63,7 +63,7 @@ gets `401`, whatever the payload looks like.
 | `customer` | `customer_verified=true` requires `rezerv_customer_id`; `false` requires it absent |
 | `message.type` | Must be `"text"`; anything else returns `422 unsupported_input` |
 | `message.text` | 1 to 4,096 characters (WhatsApp's own limit), not blank |
-| `recent_messages` | At most `CONVERSATION_MAX_MESSAGES` (10) **delivered** messages, oldest first, excluding the current one; `role` is `customer`, `ai` or `staff`; each text at most 2,000 characters |
+| `recent_messages` | At most `CONVERSATION_MAX_MESSAGES` (10) **delivered** messages, oldest first, excluding the current one (history out of order, such as a late message from a phone that was offline, is sorted by `sent_at`, not rejected); `role` is `customer`, `ai` or `staff`; each text at most 2,000 characters |
 | `policy_context.state_version` | Integer ≥ 0 |
 | `policy_context.business_hours_state` | `"open"`, `"closed"` or null; only `"open"` changes behavior (pending D-09) |
 

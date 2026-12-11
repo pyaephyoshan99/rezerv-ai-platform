@@ -99,11 +99,34 @@ def test_unverified_customer_must_not_carry_rezerv_customer_id() -> None:
     assert error_types(payload)
 
 
-def test_history_must_be_oldest_first() -> None:
+def test_history_out_of_order_is_sorted_oldest_first(caplog: pytest.LogCaptureFixture) -> None:
+    # A phone that was offline delivers its messages late, stamped with the time they
+    # were typed: the gateway's history then arrives out of order. It is sorted, not
+    # rejected, so the customer still gets a reply.
     payload = build_request_payload()
+    in_order = [message["text"] for message in payload["recent_messages"]]
     payload["recent_messages"].reverse()
 
-    assert error_types(payload)
+    request = validate(payload)
+
+    assert [message.text for message in request.recent_messages] == in_order
+    assert "history_reordered" in caplog.text
+
+
+def test_history_with_equal_times_keeps_the_gateway_order(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    payload = build_request_payload()
+    same_time = payload["recent_messages"][0]["sent_at"]
+    payload["recent_messages"] = [
+        {"role": "customer", "text": "first", "sent_at": same_time},
+        {"role": "ai", "text": "second", "sent_at": same_time},
+    ]
+
+    request = validate(payload)
+
+    assert [message.text for message in request.recent_messages] == ["first", "second"]
+    assert "history_reordered" not in caplog.text
 
 
 def test_history_text_is_bounded() -> None:

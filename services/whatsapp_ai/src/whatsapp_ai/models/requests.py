@@ -5,6 +5,7 @@ A message type other than "text" raises the dedicated `unsupported_input` error 
 the API can answer with that code instead of a generic validation error.
 """
 
+import logging
 import re
 from itertools import pairwise
 from typing import Annotated, Literal
@@ -25,6 +26,8 @@ from whatsapp_ai.models.domain import Channel, ConversationKey, MessageKey, Mess
 
 # WhatsApp allows at most 4,096 characters per text message.
 MAX_MESSAGE_TEXT_LENGTH = 4_096
+logger = logging.getLogger(__name__)
+
 MAX_HISTORY_TEXT_LENGTH = 2_000
 # A hard ceiling for the schema; the configured CONVERSATION_MAX_MESSAGES is enforced on top.
 MAX_HISTORY_MESSAGES_CEILING = 50
@@ -141,15 +144,18 @@ class IncomingMessageRequest(StrictModel):
 
     @field_validator("recent_messages")
     @classmethod
-    def history_is_oldest_first(cls, messages: list[HistoryMessage]) -> list[HistoryMessage]:
-        """Reject history that is not ordered oldest first.
+    def history_oldest_first(cls, messages: list[HistoryMessage]) -> list[HistoryMessage]:
+        """Return the history ordered oldest first, by `sent_at`.
 
-        Raises:
-            ValueError: When a message was sent before the one listed ahead of it.
+        History arrives out of order in normal use: a phone that was offline delivers its
+        messages late, stamped with the time they were typed, after replies the gateway
+        stamped on delivery. History is only context, so it is sorted, never rejected
+        (a rejection would leave the customer without any reply). The sort is stable:
+        messages with the same time keep the gateway's order.
         """
-        for earlier, later in pairwise(messages):
-            if later.sent_at < earlier.sent_at:
-                raise ValueError("recent_messages must be ordered oldest first")
+        if any(later.sent_at < earlier.sent_at for earlier, later in pairwise(messages)):
+            logger.warning("history_reordered")
+            return sorted(messages, key=lambda message: message.sent_at)
         return messages
 
     @property

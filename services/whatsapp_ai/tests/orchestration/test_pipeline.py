@@ -1,6 +1,7 @@
 """Studio policy checks, deduplication, ordering, deadlines and channels."""
 
 import asyncio
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -251,3 +252,23 @@ async def test_rejections_are_logged_with_studio_and_reason(
     [record] = [r for r in caplog.records if r.getMessage() == "message_rejected"]
     assert record.structured_fields["studio_id"] == "studio_999"
     assert record.structured_fields["reason"] == "studio_not_authorized"
+
+
+async def test_late_message_from_a_phone_that_was_offline_still_gets_a_reply(
+    harness: OrchestratorHarness,
+) -> None:
+    # Field case: the phone queued "Staff" while offline; it arrived 30 minutes later,
+    # stamped with the time it was typed, after an AI reply the gateway stamped on
+    # delivery. The history is out of order; the message is still answered.
+    late_typed_at = harness.now - timedelta(minutes=33)
+    ai_replied_at = harness.now - timedelta(minutes=1)
+    history = [
+        {"role": "ai", "text": "Welcome! How can I help?", "sent_at": ai_replied_at.isoformat()},
+        {"role": "customer", "text": "Staff", "sent_at": late_typed_at.isoformat()},
+    ]
+    harness.llm.classifications.append(classification("greeting"))
+
+    response = await harness.send("Hi", history=history)
+
+    assert response.response.type == "text"
+    assert response.intents == [Intent.GREETING]

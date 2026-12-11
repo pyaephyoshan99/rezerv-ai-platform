@@ -42,7 +42,7 @@ never sent to us.
 | `customer.external_id` | Your opaque id for the sender (never a phone number) | Names an unknown sender when we save a lead |
 | `customer.customer_verified` + `rezerv_customer_id` | Whether you matched the number to a Rezerv customer, and which one | Only verified customers can book, cancel, see credits or pay |
 | `message.text` | The customer's text, 1 to 4,096 characters | The message we answer |
-| `recent_messages` | Up to 10 **delivered** messages before this one, oldest first: customer, AI and staff, including replies staff send from the WhatsApp Business app (coexistence echoes) | Context ("and on Saturday?"), and whether the AI disclosure was already shown. A vetoed AI reply was never delivered, so it must not appear. Send an empty list only for a genuinely new conversation |
+| `recent_messages` | Up to 10 **delivered** messages before this one, oldest first (**since 2026-12-11** out-of-order history is sorted by `sent_at` instead of rejected with 422, so a late message from a phone that was offline no longer blocks the chat): customer, AI and staff, including replies staff send from the WhatsApp Business app (coexistence echoes) | Context ("and on Saturday?"), and whether the AI disclosure was already shown. A vetoed AI reply was never delivered, so it must not appear. Send an empty list only for a genuinely new conversation |
 | `policy_context` | Your ownership snapshot at the time of the call: `ai_allowed`, `human_takeover`, `ai_paused`, `pause_until`, `staff_active`, `business_hours_state`, `state_version`, `studio_policy_version` | We stay silent whenever staff own the chat (section 6) |
 
 ## 3. What we need from you: rules on your side
