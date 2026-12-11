@@ -105,8 +105,13 @@ async def test_tapping_yes_sends_1_and_books(harness: OrchestratorHarness) -> No
     assert len(harness.tools.calls_to(BusinessOperation.CREATE_BOOKING)) == 1
 
 
-async def test_a_handoff_offers_no_choices(harness: OrchestratorHarness) -> None:
-    response = await harness.send("STAFF")
+async def test_a_handoff_staff_must_handle_offers_no_choices(
+    harness: OrchestratorHarness,
+) -> None:
+    # A handoff the customer may leave offers only "Back to assistant" (test_back_to_assistant).
+    harness.llm.classifications.append(classification("complaint"))
+
+    response = await harness.send("I want to complain")
 
     assert response.response.choices is None
 

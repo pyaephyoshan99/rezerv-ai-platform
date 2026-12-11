@@ -91,7 +91,9 @@ class MessageResponse(BaseModel):
     it is empty when the reply answers no intent (commands, menus, silence).
     `marker_preference` is the studio's configured AI marker (StudioPolicy.ai_marker), if any.
     `disclosure_required` is true when the reply starts a new AI session and carries the AI
-    disclosure.
+    disclosure. `release_human_takeover` is true when the customer chose to come back to
+    the assistant while waiting for staff: the gateway clears human_takeover (unless a
+    staff member picked the chat up meanwhile, in which case it drops the reply).
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -110,6 +112,8 @@ class MessageResponse(BaseModel):
     disclosure_required: bool
     suppression_reason: SuppressionReason | None
     marker_preference: str | None
+    # Defaults to false, so responses stored before this field existed still load.
+    release_human_takeover: bool = False
     llm_usage: LlmUsage | None = None
 
     @model_validator(mode="before")

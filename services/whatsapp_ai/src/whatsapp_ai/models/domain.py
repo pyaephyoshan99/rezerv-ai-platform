@@ -228,6 +228,11 @@ class ConversationState(BaseModel):
     # The last message was not understood and got a "say it another way" reply; a second
     # one in a row goes to staff. Dropped by any other reply (idle state).
     last_message_unclear: bool = False
+    # When a handoff offered "Back to assistant" (the customer asked for staff, or was not
+    # understood). While staff own the chat, MENU or 1 returns it to the AI if no staff
+    # member replied since this time (orchestration/back_to_assistant.py). Kept through
+    # silent turns under human_takeover; dropped by any other reply or a staff hand-back.
+    back_to_assistant_offered_at: AwareDatetime | None = None
     highest_state_version: int = 0
 
     def has_pending_choices(self, now: datetime) -> bool:

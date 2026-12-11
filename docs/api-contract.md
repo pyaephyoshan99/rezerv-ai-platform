@@ -85,6 +85,7 @@ gets `401`, whatever the payload looks like.
   "disclosure_required": false,
   "suppression_reason": null,
   "marker_preference": "Rezerv AI",
+  "release_human_takeover": false,
   "llm_usage": { "model": "claude-haiku-5-5", "calls": 2, "input_tokens": 2480, "output_tokens": 455,
                  "estimated_cost_usd": 0.004755 }
 }
@@ -110,6 +111,8 @@ gets `401`, whatever the payload looks like.
   null; the gateway must read the `intents` list.
 - `requires_human` and `needs_attention` are true exactly when `attention_reason` is set.
   The conversation then belongs in the Need Attention queue.
+- `release_human_takeover` is true when a customer waiting for staff chose to come back
+  to the assistant ("Back to assistant", below). Default false.
 - `llm_usage` (optional, informational) is the token usage the LLM provider reported for
   this message, summed over its calls (usually classification plus reply). It is `null`
   when no LLM call was made: commands, numbered and YES/NO replies, suppressed messages.
@@ -164,8 +167,51 @@ package, or YES/NO) also carries `response.choices`:
   reads it exactly like the customer typing that number.
 - `response.text` still lists the options as numbers, so `choices` may be ignored.
   `choices` is left out (null) when `choices.text` would be longer than 1,024 characters,
-  the limit of an interactive message body, and for handoffs and silence.
+  the limit of an interactive message body, and for silence. A handoff has choices only
+  for the "Back to assistant" button (below).
 - Added 2026-11-29; optional and backwards compatible. **Draft, pending gateway agreement.**
+
+### Back to assistant
+
+A handoff the customer may leave, because they asked for staff (`human_requested`) or the
+AI did not understand them (`unsupported_request`), ends with "Want to keep chatting with
+the assistant in the meantime? Reply MENU." and carries one reply button:
+
+```json
+"choices": { "style": "buttons", "text": "...", "button_label": null,
+             "options": [ { "id": "1", "title": "Back to assistant", "description": null } ] }
+```
+
+While staff own the chat (`human_takeover: true`), the AI stays silent as usual, except
+when the customer taps that button (text `1`) or types MENU, and all of these hold:
+
+- no staff message in `recent_messages` was sent after the handoff;
+- `staff_active` is false;
+- the AI would be allowed to answer once the chat is released: not paused, AI allowed,
+  `ai_mode` not off, and not inside the team's hours in the off-hours modes.
+
+Then the reply is "You're back with the assistant! 😊 What can I help you with? Type
+MENU to see your options." with `release_human_takeover: true`, no `attention_reason`
+and no choices. Otherwise the response is the usual `no_action` (`human_takeover`).
+
+- **The gateway decides.** On `release_human_takeover: true` it sets `human_takeover`
+  to false and raises `state_version` (an ownership change), then sends the text. If a
+  staff member picked the chat up since (replied, claimed or assigned it), it keeps the
+  takeover and drops the reply: the usual final veto.
+- Handoffs staff must handle (`complaint`, `refund_request`, `membership_freeze`,
+  `payment_problem`, `medical_question`, `negative_sentiment`,
+  `suspected_prompt_injection`, `tool_failure`, `write_outcome_unknown`, `lead_pending`)
+  never offer the way back. Neither does a members-only studio to an unknown number.
+- The offer lasts until the AI answers again, a pause, or a hand-back that raises
+  `state_version`. Any other message while staff own the chat stays silent.
+- When the gateway did not take the chat over, the AI is answering anyway: the button
+  gets the same "You're back" text with `release_human_takeover: false`, and MENU shows
+  the menu.
+- When the studio set staff hours (`staff_hours`), the handoff names when the team is
+  back ("Our team is back at Wednesday 10:00 and will reply to you then.") instead of
+  the studio's next opening.
+- Added 2026-12-11; optional and backwards compatible (a gateway that ignores the flag
+  only keeps the chat with staff). **Draft, pending gateway agreement.**
 
 ### Response (suppressed)
 

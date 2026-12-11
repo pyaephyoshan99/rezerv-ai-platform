@@ -73,7 +73,9 @@ class Decision:
     `body` is the reply text for REPLY; a HANDOFF gets its text from `handoff_style`.
     `attention_reason` is set when staff must look at the conversation, and
     `suppression_reason` when the decision is SUPPRESSED. `choices` makes a REPLY's
-    numbered options or YES/NO tappable.
+    numbered options or YES/NO tappable. `release_human_takeover` asks the gateway to give
+    the chat back to the AI: the customer chose to return to the assistant before staff
+    replied.
     """
 
     kind: DecisionKind
@@ -85,6 +87,7 @@ class Decision:
     suppression_reason: SuppressionReason | None = None
     handoff_style: HandoffStyle = HandoffStyle.STANDARD
     choices: ReplyChoices | None = None
+    release_human_takeover: bool = False
 
     def with_text_before(self, text: str) -> "Decision":
         """Return the decision with `text` put before its reply, and before its choices' text.

@@ -120,6 +120,28 @@ def yes_no_choices(question: str, language: LanguageCode) -> ReplyChoices:
     )
 
 
+# A tap on "Back to assistant" sends 1, like typing it; MENU works the same way.
+BACK_TO_ASSISTANT_CHOICE_ID = "1"
+
+
+def back_to_assistant_choices(language: LanguageCode) -> ReplyChoices:
+    """Return the one "Back to assistant" button offered under a handoff.
+
+    The handoff text itself goes with it (the response builder adds it), so `text` is
+    empty here.
+    """
+    return ReplyChoices(
+        style=ChoiceStyle.BUTTONS,
+        text="",
+        options=(
+            ChoiceOption(
+                BACK_TO_ASSISTANT_CHOICE_ID,
+                _button_title(Copy.BACK_TO_ASSISTANT_BUTTON, language),
+            ),
+        ),
+    )
+
+
 def _row_title_and_description(label: str) -> tuple[str, str | None]:
     """Split an option label into a list row's title and description, within the limits.
 

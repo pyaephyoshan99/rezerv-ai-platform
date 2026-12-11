@@ -91,7 +91,8 @@ async def test_number_without_pending_choice_says_the_list_expired(
     assert harness.llm.calls == []
 
 
-@pytest.mark.parametrize("text", ["2", "1", "No"])
+# "1" is the handoff's own "Back to assistant" button (test_back_to_assistant.py).
+@pytest.mark.parametrize("text", ["2", "No"])
 async def test_old_button_after_handoff_says_the_team_has_the_message(
     harness: OrchestratorHarness, text: str
 ) -> None:

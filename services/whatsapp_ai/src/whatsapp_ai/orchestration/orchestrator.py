@@ -44,6 +44,10 @@ from whatsapp_ai.models.domain import (
 from whatsapp_ai.models.requests import IncomingMessageRequest
 from whatsapp_ai.models.responses import MessageResponse
 from whatsapp_ai.models.studio import Audience, ReplyLanguage, StudioPolicy
+from whatsapp_ai.orchestration.back_to_assistant import (
+    back_with_assistant,
+    returns_to_assistant,
+)
 from whatsapp_ai.orchestration.business_writes import TrackedBusinessTools, WriteTracker
 from whatsapp_ai.orchestration.conversation_gate import (
     STAFF_OWNERSHIP_REASONS,
@@ -334,11 +338,18 @@ class Orchestrator:
         suppression = evaluate_conversation_gate(
             request.policy_context, state, policy, now, staff_reply_overdue=overdue
         )
-        if suppression is not None:
+        returning = returns_to_assistant(
+            request, policy, state, text, now, suppression, staff_reply_overdue=overdue
+        )
+        if suppression is not None and not returning:
             return _silenced_by_gate(state, language, suppression)
-        if ownership_changed_since_last_turn(request.policy_context, state):
-            # Covers a hand-back the AI was not called during: start again from idle.
+        if returning or ownership_changed_since_last_turn(request.policy_context, state):
+            # Covers a hand-back the AI was not called during, and a customer coming back
+            # to the assistant: start again from idle.
             state = state.without_pending_steps()
+        # The AI answers this turn, so a "Back to assistant" offer has served its purpose;
+        # a new handoff makes a new one (response_builder).
+        state = state.model_copy(update={"back_to_assistant_offered_at": None})
 
         writes = WriteTracker()
         business_tools = (
@@ -361,6 +372,8 @@ class Orchestrator:
                 request.conversation_key, policy, now
             ),
         )
+        if returning:
+            return back_with_assistant(context)
         if not text:
             return context.handoff(AttentionReason.UNSUPPORTED_REQUEST, None)
         if policy.audience is Audience.MEMBERS_ONLY and not context.is_verified_customer:
@@ -431,10 +444,19 @@ def _silenced_by_gate(
     """Return the decision to stay silent because the conversation gate said so.
 
     Under staff ownership a pending menu or confirmation is dropped, so an old number or
-    YES cannot act after hand-back. Other silences keep it.
+    YES cannot act after hand-back. Other silences keep it. A "Back to assistant" offer
+    stays while staff own the chat after the handoff (human_takeover), so the customer can
+    still take it; a pause ends it.
     """
     if reason in STAFF_OWNERSHIP_REASONS:
-        state = state.without_pending_steps()
+        offered_at = (
+            state.back_to_assistant_offered_at
+            if reason is SuppressionReason.HUMAN_TAKEOVER
+            else None
+        )
+        state = state.without_pending_steps().model_copy(
+            update={"back_to_assistant_offered_at": offered_at}
+        )
     return Decision(
         kind=DecisionKind.SUPPRESSED,
         intents=(),

@@ -86,6 +86,7 @@ def test_happy_path_returns_the_contract(api: TestClient, services: Services) ->
         "disclosure_required",
         "suppression_reason",
         "marker_preference",
+        "release_human_takeover",
         "llm_usage",
     }
     assert body["intents"] == ["greeting"]

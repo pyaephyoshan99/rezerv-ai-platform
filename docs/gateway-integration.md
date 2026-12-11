@@ -89,6 +89,12 @@ never sent to us.
     (staff forget, or it happens at night) leaves the customer with no AI replies at
     all. We suggest both a staff "Hand back to AI" action and an automatic hand-back
     after a quiet period (question 14).
+11. **Back to assistant** (**new on 2026-12-11**). A customer waiting for staff may
+    choose to return to the AI before staff reply (section 5, "Back to assistant").
+    Keep calling us while staff own the chat, as today. When we return
+    `release_human_takeover: true`, clear `human_takeover` and raise `state_version`,
+    then send the text, **unless a staff member picked the chat up since** (replied,
+    claimed or assigned it): then keep the takeover and drop the reply.
 
 Rules 6 and 7 are from [ai-agent-settings.md](ai-agent-settings.md) section 2.
 
@@ -117,6 +123,7 @@ Always `200` with one JSON body, unless the request itself is wrong (section 8).
 | `language` | The customer's language (`en`, `th`, `zh`...) | Inbox display, staff replies in the same language |
 | `workflow_state` | Where the chat is: `idle`, `awaiting_booking_confirmation`, `awaiting_lead_name`... | Display only; we keep the real state |
 | `ai_generated`, `disclosure_required`, `marker_preference` | Whether the AI wrote it, whether it carries the AI disclosure, and the studio's AI marker | Mark AI messages in the inbox |
+| `release_human_takeover` (**new on 2026-12-11**) | The customer chose to come back to the AI while waiting for staff | Clear `human_takeover` and raise `state_version`, then send the text. If staff picked the chat up meanwhile, keep it with staff and drop the reply (rule 11) |
 | `llm_usage` (optional) | Tokens and estimated cost for this message, or null when no AI call was made | Store next to a credit charge, once per `message_id`. For monitoring, not billing |
 
 ### What you do with a `text` reply
@@ -152,6 +159,29 @@ plain text (allowed without a template inside the 24-hour customer-service windo
   with new buttons; it never books or cancels by itself.
 
 Limits: [api-contract.md](api-contract.md), "Response (tappable choices)".
+
+### Back to assistant
+
+A handoff after the customer asked for staff, or after a message the AI did not
+understand, ends with "Want to keep chatting with the assistant in the meantime? Reply
+MENU." and one reply button, "Back to assistant" (id `1`). Send it like any other
+buttons. Then, as usual, give the chat to staff and keep calling us for each message:
+
+```
+customer: STAFF
+AI:       Our team will reply ... Want to keep chatting with the assistant in the
+          meantime? Reply MENU.                          [Back to assistant]
+you:      human_takeover = true, state_version + 1
+customer: taps the button ("1") or types MENU
+AI:       You're back with the assistant! ...           release_human_takeover: true
+you:      staff picked it up since? -> drop the reply, keep the takeover
+          otherwise                 -> human_takeover = false, state_version + 1, send
+```
+
+We already stay silent when a staff message came after the handoff, `staff_active` is
+true, the AI is paused, or it is the team's hours in the off-hours modes. Complaints,
+refunds, medical and payment questions, and failures never offer the way back. Full
+rules: [api-contract.md](api-contract.md), "Back to assistant".
 
 ## 6. When the AI stays silent
 
@@ -230,5 +260,6 @@ or confirmation is open (menus 15 minutes, workflow choices 10 minutes).
 | 12 | Deleting a chat's AI state on request: is an operator command inside our container enough, or do you need to trigger it (D-17)? | |
 | 13 | When can we test end to end on staging with a test WhatsApp number? | |
 | 14 | How does a chat go back to the AI after a handoff: a staff action, automatically after a quiet period (how long, and per studio?), or both (section 3, rule 10)? | |
+| 15 | Back to assistant (rule 11): can you clear `human_takeover` on `release_human_takeover`, and veto it when a staff member claimed or is typing in the chat? Should a studio be able to turn the offer off? | |
 
 D-06 to D-17 are in [decisions-and-open-questions.md](decisions-and-open-questions.md).

@@ -219,6 +219,42 @@ messages:
     id: Tim kami sudah menerima pesan Anda dan akan segera membalas di sini.
     ms: Pasukan kami telah menerima mesej anda dan akan membalas di sini tidak lama lagi.
     fil: Natanggap na ng aming team ang mensahe mo at sasagot sila rito sa lalong madaling panahon.
+  # A studio with its own staff hours: when the team is back, instead of the opening time.
+  follow_up_when_team_back:
+    en: Our team is back at {opening} and will reply to you then.
+    th: ทีมงานจะกลับมา {opening} และจะตอบกลับคุณในตอนนั้น
+    zh: 我们的团队将于 {opening} 回来，届时会回复您。
+    ja: '{opening} にスタッフが戻り次第、ご返信いたします。'
+    id: Tim kami kembali pada {opening} dan akan membalas Anda saat itu.
+    ms: Pasukan kami kembali pada {opening} dan akan membalas anda ketika itu.
+    fil: Babalik ang aming team sa {opening} at sasagot sila sa iyo noon.
+  # Added to a handoff the customer may leave (they asked for staff, or were not
+  # understood), with a "Back to assistant" button. MENU or the button returns the chat
+  # to the AI until a staff member replies.
+  back_to_assistant_offer:
+    en: Want to keep chatting with the assistant in the meantime? Reply MENU.
+    th: ระหว่างรอ ต้องการคุยกับผู้ช่วยต่อไหมคะ/ครับ? พิมพ์ MENU
+    zh: 等待期间想继续和智能助手聊天吗？请回复 MENU。
+    ja: お待ちの間、アシスタントとのチャットを続けますか？MENU と返信してください。
+    id: Ingin lanjut mengobrol dengan asisten sambil menunggu? Balas MENU.
+    ms: Mahu terus berbual dengan pembantu sementara menunggu? Balas MENU.
+    fil: Gusto mo bang ituloy ang chat sa assistant habang naghihintay? I-reply ang MENU.
+  back_to_assistant_button:
+    en: Back to assistant
+    th: กลับไปคุยกับผู้ช่วย
+    zh: 返回智能助手
+    ja: アシスタントに戻る
+    id: Kembali ke asisten
+    ms: Kembali ke pembantu
+    fil: Bumalik sa assistant
+  back_with_assistant:
+    en: You're back with the assistant! 😊 What can I help you with? Type MENU to see your options.
+    th: กลับมาคุยกับผู้ช่วยแล้วค่ะ/ครับ! 😊 มีอะไรให้ช่วยไหม? พิมพ์ MENU เพื่อดูตัวเลือก
+    zh: 您已回到智能助手！😊 有什么可以帮您？回复 MENU 查看选项。
+    ja: アシスタントに戻りました！😊 何かお手伝いできることはありますか？MENU と入力するとメニューが表示されます。
+    id: Anda kembali bersama asisten! 😊 Ada yang bisa saya bantu? Ketik MENU untuk melihat pilihan.
+    ms: Anda kembali bersama pembantu! 😊 Apa yang boleh saya bantu? Taip MENU untuk melihat pilihan.
+    fil: Bumalik ka na sa assistant! 😊 Ano ang maitutulong ko? I-type ang MENU para makita ang mga opsyon.
   no_matching_classes:
     en: Sorry, I couldn't find a class matching your request. Would you like to try another day or explore other classes? Type MENU to see your options.
     th: ขออภัยค่ะ/ครับ ไม่พบคลาสที่ตรงกับคำขอ ลองเลือกวันอื่นหรือดูคลาสอื่นไหมคะ/ครับ? พิมพ์ MENU เพื่อดูตัวเลือก

@@ -4,6 +4,7 @@ Customer-facing AI text is assembled here. The framing is fixed copy; the body m
 grounded LLM reply:
   [AI disclosure]                         <- first AI reply of an AI session only
   body or handoff text
+  "Back to assistant" offer               <- handoffs the customer may leave
   STAFF instruction                       <- later handoffs and "not understood" replies
 
 A session that starts with just a greeting gets one welcome message instead, whose
@@ -11,6 +12,9 @@ first line is the studio's opening line when it has one. The disclosure and the 
 tell the customer to type STAFF; after that the STAFF line is added only where the AI
 could not help (a handoff, or a message it did not understand), so ordinary answers do
 not repeat it. STAFF works at any time either way.
+
+A handoff the customer may leave (`offers_back_to_assistant`) also offers MENU and a
+"Back to assistant" button, and saves when it did so (back_to_assistant_offered_at).
 """
 
 from dataclasses import replace
@@ -35,7 +39,12 @@ from whatsapp_ai.models.responses import (
     ResponseContent,
 )
 from whatsapp_ai.models.studio import StudioPolicy
-from whatsapp_ai.orchestration.business_hours import next_opening, studio_is_open
+from whatsapp_ai.orchestration.back_to_assistant import offers_back_to_assistant
+from whatsapp_ai.orchestration.business_hours import (
+    next_opening,
+    team_is_replying,
+)
+from whatsapp_ai.orchestration.formatting import back_to_assistant_choices
 
 # The longest text WhatsApp shows above tappable choices (an interactive message body);
 # longer replies go out as plain text with their numbers only.
@@ -70,9 +79,10 @@ def handoff_text(
 ) -> str:
     """Return the customer text of a handoff: the style's lead line and a follow-up line.
 
-    The follow-up names the next opening when the studio is closed. While open (by the
-    gateway's business_hours_state or the opening hours, as in the conversation gate) it
-    is added only for the neutral style, which has no lead line of its own.
+    The follow-up names when the team is back when it is not replying (the next opening,
+    or the next start of the staff hours when the studio set them). While the team
+    replies (`team_is_replying`, as in the conversation gate) it is added only for the
+    neutral style, which has no lead line of its own.
     """
     lead = {
         HandoffStyle.STANDARD: localized(Copy.HANDOFF, language),
@@ -93,6 +103,9 @@ def _follow_up_line(
 ) -> str | None:
     """Return when staff will follow up, or None while open and not required.
 
+    With staff hours set, it is about the team: outside those hours the line names when
+    the team is back. Otherwise it is about the studio's opening hours.
+
     Args:
         policy: The studio policy, for opening hours and timezone.
         policy_context: The gateway's policy context, for business_hours_state.
@@ -100,15 +113,17 @@ def _follow_up_line(
         now: The current time.
         always: Return the generic line even while the studio is open.
     """
-    if studio_is_open(policy, policy_context, now):
+    if team_is_replying(policy, policy_context, now):
         return localized(Copy.FOLLOW_UP_WHEN_AVAILABLE, language) if always else None
-    opening = next_opening(policy, now)
+    staff_hours = policy.staff_hours
+    opening = next_opening(policy, now, staff_hours)
     if opening is None:
         return localized(Copy.FOLLOW_UP_WHEN_AVAILABLE, language)
     # Only an opening derived from trusted hours is ever named.
     local_opening = opening.astimezone(policy.zone)
     when = f"{weekday_name(language, local_opening.weekday())} {local_opening:%H:%M}"
-    return localized(Copy.FOLLOW_UP_AT_OPENING, language, opening=when)
+    copy = Copy.FOLLOW_UP_AT_OPENING if staff_hours is None else Copy.FOLLOW_UP_WHEN_TEAM_BACK
+    return localized(copy, language, opening=when)
 
 
 def build_response(
@@ -122,7 +137,9 @@ def build_response(
 
     The saved state takes the decision's language and the highest state_version seen.
     A suppressed decision becomes a no_action response; a reply or handoff becomes text
-    with the disclosure (new session) or, where it helps, the STAFF line.
+    with the disclosure (new session) or, where it helps, the STAFF line. A handoff the
+    customer may leave gets the "Back to assistant" offer and button, and the saved state
+    remembers when it was offered.
     """
     next_state = decision.next_state.model_copy(
         update={
@@ -132,6 +149,9 @@ def build_response(
             ),
         }
     )
+    if offers_back_to_assistant(decision, request, policy):
+        decision = replace(decision, choices=back_to_assistant_choices(decision.language))
+        next_state = next_state.model_copy(update={"back_to_assistant_offered_at": now})
     if decision.kind is DecisionKind.SUPPRESSED:
         return _suppressed_response(decision, request, policy), next_state
 
@@ -158,6 +178,7 @@ def build_response(
         disclosure_required=is_new_session,
         suppression_reason=None,
         marker_preference=policy.ai_marker,
+        release_human_takeover=decision.release_human_takeover,
     )
     return response, next_state
 
@@ -171,11 +192,11 @@ def _response_choices(
 ) -> ResponseChoices | None:
     """Return a reply's tappable choices, or None when it has none or its text is too long.
 
-    Their text gets the same opening, disclosure or STAFF line as the reply. A handoff
-    never offers choices.
+    Their text gets the same opening, disclosure or STAFF line as the reply. A handoff has
+    choices only for the "Back to assistant" button.
     """
     choices: ReplyChoices | None = decision.choices
-    if decision.kind is not DecisionKind.REPLY or choices is None:
+    if decision.kind is DecisionKind.SUPPRESSED or choices is None:
         return None
     text = _customer_text(
         replace(decision, body=choices.text), request, policy, now, is_new_session
@@ -206,7 +227,8 @@ def _customer_text(
 
     A new AI session starts with the AI disclosure, which already greets and contains the
     STAFF instruction; later handoffs and "not understood" replies end with the STAFF
-    line (`_offers_staff`). A session that starts
+    line (`_offers_staff`), after the "Back to assistant" offer when the handoff makes one
+    (a handoff carries choices only for that button). A session that starts
     with a greeting gets one welcome message instead (`_welcome_text`), which is where the
     studio's opening line appears, so hello is never said twice.
     """
@@ -222,6 +244,8 @@ def _customer_text(
     if is_new_session:
         parts.append(localized(Copy.DISCLOSURE, language, studio=policy.display_name))
     parts.append(body)
+    if decision.kind is DecisionKind.HANDOFF and decision.choices is not None:
+        parts.append(localized(Copy.BACK_TO_ASSISTANT_OFFER, language))
     if not is_new_session and _offers_staff(decision):
         parts.append(localized(Copy.STAFF_INSTRUCTION, language))
     return "\n\n".join(parts)

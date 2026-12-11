@@ -75,14 +75,23 @@ def team_is_replying(policy: StudioPolicy, context: PolicyContext, now: datetime
     return studio_is_open(policy, context, now)
 
 
-def next_opening(policy: StudioPolicy, moment: datetime) -> datetime | None:
+def next_opening(
+    policy: StudioPolicy, moment: datetime, intervals: list[OpeningInterval] | None = None
+) -> datetime | None:
     """Return the next opening after `moment` within two weeks, or None if there is none.
 
     None also when the studio has no opening hours.
+
+    Args:
+        policy: The studio: its timezone and closed dates.
+        moment: The time to search from (timezone-aware).
+        intervals: The weekly hours to use (for example the staff hours); the opening
+            hours when None.
     """
     local_day = moment.astimezone(policy.zone).date()
     for offset in range(_NEXT_OPENING_SEARCH_DAYS + 1):
-        for opens, _closes in _periods_starting_on(policy, local_day + timedelta(days=offset)):
+        day = local_day + timedelta(days=offset)
+        for opens, _closes in _periods_starting_on(policy, day, intervals):
             if opens > moment:
                 return opens
     return None
