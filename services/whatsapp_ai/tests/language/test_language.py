@@ -107,6 +107,27 @@ def test_reply_language_check(reply: str, language: Language, matches: bool) -> 
     assert reply_matches_language(reply, language) is matches
 
 
+@pytest.mark.parametrize(
+    ("reply", "declared", "matches"),
+    [
+        # A short Japanese answer in kanji only: Japanese when the model says so.
+        ("土曜日: 08:00-18:00", "ja", True),
+        ("土曜日: 08:00-18:00", "JA", True),
+        ("土曜日: 08:00-18:00", None, False),
+        # Han without kana that the model calls Chinese is not a Japanese reply.
+        ("我们早上7点开门", "zh", False),
+        # Kana still identifies Japanese whatever the model declares.
+        ("午前7時に開きます", None, True),
+        # A declared language never makes a Latin reply Japanese.
+        ("Saturday: 08:00-18:00", "ja", False),
+    ],
+)
+def test_japanese_reply_without_kana_needs_declared_japanese(
+    reply: str, declared: str | None, matches: bool
+) -> None:
+    assert reply_matches_language(reply, Language.JAPANESE, declared_language=declared) is matches
+
+
 # --- Studio-local dates ---------------------------------------------------------------
 
 SINGAPORE = ZoneInfo("Asia/Singapore")

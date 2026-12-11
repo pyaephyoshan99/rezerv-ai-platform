@@ -18,7 +18,12 @@ per-language tables.
 import unicodedata
 from collections import Counter
 
-from whatsapp_ai.models.domain import LATIN_SCRIPT_LANGUAGES, Language, has_prewritten_text
+from whatsapp_ai.models.domain import (
+    LATIN_SCRIPT_LANGUAGES,
+    Language,
+    has_prewritten_text,
+    normalize_language_code,
+)
 
 LATIN = "LATIN"
 HAN = "HAN"
@@ -123,20 +128,38 @@ def resolve_language(
     return Language.ENGLISH
 
 
-def reply_matches_language(reply: str, expected: str, customer_text: str = "") -> bool:
+def reply_matches_language(
+    reply: str,
+    expected: str,
+    customer_text: str = "",
+    declared_language: str | None = None,
+) -> bool:
     """True when the dominant script of a generated reply fits the expected language.
 
     For a language without prewritten text the expected script is unknown, so the reply
     must use the script the customer wrote in. A customer writing in Latin letters may
     be romanizing (Korean typed as "annyeong"), so any script is accepted then; the
     grounding check compares the language the model declares instead.
+
+    Japanese text usually contains kana, and Han characters alone read as Chinese. A
+    short Japanese answer can be kanji only, though ("土曜日: 08:00-18:00"), so a reply
+    without kana counts as Japanese when the model declares it wrote Japanese, as
+    customer text does (`resolve_language`).
+
+    Args:
+        reply: The generated reply.
+        expected: The language code the reply must be written in.
+        customer_text: The customer's message, compared by script for languages
+            without prewritten text.
+        declared_language: The language the model says it wrote in, if known.
     """
     scripts = count_scripts(reply)
     if not scripts:
         return False
     if expected == Language.JAPANESE:
-        # Japanese prose virtually always contains kana; Han-only text reads as Chinese.
-        return scripts[KANA] > 0 and scripts[KANA] + scripts[HAN] >= scripts[LATIN]
+        if scripts[KANA] == 0 and normalize_language_code(declared_language) != expected:
+            return False
+        return scripts[KANA] + scripts[HAN] > 0 and (scripts[KANA] + scripts[HAN] >= scripts[LATIN])
     if expected == Language.CHINESE:
         return scripts[KANA] == 0 and scripts[HAN] >= scripts[LATIN]
     if expected == Language.THAI:

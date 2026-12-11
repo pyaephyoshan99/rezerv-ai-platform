@@ -188,7 +188,8 @@ class McpClient:
 
         Raises:
             BusinessToolError: SCHEMA_MISMATCH when the tool is missing or changed, or the
-                toolset version differs; TRANSPORT when the catalog cannot be read.
+                toolset version differs; TRANSPORT when the catalog cannot be read. Both
+                with request_sent False: the tool itself was not called.
         """
         if self._is_fresh(tool):
             return
@@ -197,10 +198,14 @@ class McpClient:
             await self.verify_catalog(list(tools.values()))
         except Exception:
             logger.warning("mcp_catalog_unreachable")
-            raise BusinessToolError(BusinessToolErrorKind.TRANSPORT, tool.operation) from None
+            raise BusinessToolError(
+                BusinessToolErrorKind.TRANSPORT, tool.operation, request_sent=False
+            ) from None
         if not self._is_fresh(tool):
             logger.warning("mcp_call_refused_unverified", extra=log_fields(tool=tool.name))
-            raise BusinessToolError(BusinessToolErrorKind.SCHEMA_MISMATCH, tool.operation)
+            raise BusinessToolError(
+                BusinessToolErrorKind.SCHEMA_MISMATCH, tool.operation, request_sent=False
+            )
 
     # --- Tool calls ------------------------------------------------------------------
 

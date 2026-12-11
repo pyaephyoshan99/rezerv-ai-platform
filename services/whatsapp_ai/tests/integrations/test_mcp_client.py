@@ -270,10 +270,12 @@ async def test_timed_out_write_is_never_retried(test_server: FakeRezervServer) -
         is_read_only=False,
     )
 
-    with pytest.raises(BusinessToolError):
+    with pytest.raises(BusinessToolError) as error:
         await test_server.client(timeout=0.2).call_tool(write_contract, {"studio_id": "s"})
 
     assert test_server.calls["slow"] == 1
+    # The server received the write: whether it happened is unknown.
+    assert error.value.request_sent is True
 
 
 async def test_transport_failure_is_wrapped(test_server: FakeRezervServer) -> None:
@@ -287,6 +289,8 @@ async def test_transport_failure_is_wrapped(test_server: FakeRezervServer) -> No
         await client.call_tool(tool, {"studio_id": "studio_101"})
 
     assert error.value.kind is BusinessToolErrorKind.TRANSPORT
+    # The catalog check failed first, so the tool was never called.
+    assert error.value.request_sent is False
 
 
 async def test_logs_never_contain_arguments_or_results(

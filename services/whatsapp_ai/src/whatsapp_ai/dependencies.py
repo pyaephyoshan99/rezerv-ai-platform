@@ -172,7 +172,7 @@ async def build_readiness_probe(settings: Settings, wired: ServiceDependencies) 
     """
     probe = ReadinessProbe()
     if wired.store is not None:
-        # ping() also creates the tables on first use (SqlConversationStore.ensure_schema).
+        # ping() also migrates the schema on first use (SqlConversationStore.ensure_schema).
         probe.register(RequiredComponent.CONVERSATION_STORE, wired.store.ping)
     if wired.studio_config is not None:
         probe.register(

@@ -156,6 +156,9 @@ class AttentionReason(StrEnum):
     SUSPECTED_PROMPT_INJECTION = "suspected_prompt_injection"
     UNSUPPORTED_REQUEST = "unsupported_request"
     TOOL_FAILURE = "tool_failure"
+    # The turn failed after a booking, cancellation, checkout or lead change was sent to
+    # Rezerv: it may have happened. Staff check Rezerv before replying.
+    WRITE_OUTCOME_UNKNOWN = "write_outcome_unknown"
     LEAD_PENDING = "lead_pending"
 
 

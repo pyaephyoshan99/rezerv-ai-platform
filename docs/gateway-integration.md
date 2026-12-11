@@ -42,7 +42,7 @@ never sent to us.
 | `customer.external_id` | Your opaque id for the sender (never a phone number) | Names an unknown sender when we save a lead |
 | `customer.customer_verified` + `rezerv_customer_id` | Whether you matched the number to a Rezerv customer, and which one | Only verified customers can book, cancel, see credits or pay |
 | `message.text` | The customer's text, 1 to 4,096 characters | The message we answer |
-| `recent_messages` | Up to 10 **delivered** messages before this one, oldest first: customer, AI and staff, including replies staff send from the WhatsApp Business app (coexistence echoes) | Context ("and on Saturday?"), and whether the AI disclosure was already shown. A vetoed AI reply was never delivered, so it must not appear. Send an empty list only for a genuinely new conversation |
+| `recent_messages` | Up to 10 **delivered** messages before this one, oldest first (**since 2026-12-11** out-of-order history is sorted by `sent_at` instead of rejected with 422, so a late message from a phone that was offline no longer blocks the chat): customer, AI and staff, including replies staff send from the WhatsApp Business app (coexistence echoes) | Context ("and on Saturday?"), and whether the AI disclosure was already shown. A vetoed AI reply was never delivered, so it must not appear. Send an empty list only for a genuinely new conversation |
 | `policy_context` | Your ownership snapshot at the time of the call: `ai_allowed`, `human_takeover`, `ai_paused`, `pause_until`, `staff_active`, `business_hours_state`, `state_version`, `studio_policy_version` | We stay silent whenever staff own the chat (section 6) |
 
 ## 3. What we need from you: rules on your side
@@ -110,7 +110,7 @@ Always `200` with one JSON body, unless the request itself is wrong (section 8).
 | `response.type` | `text` (a reply to send) or `no_action` (stay silent) | `no_action`: send nothing |
 | `response.text` | The complete reply, ready to send. It already has the AI disclosure when needed, and the STAFF line after a handoff or a message the AI did not understand | Send it **unchanged**. Never add or cut text |
 | `response.choices` (optional) | The same question as a WhatsApp list or reply buttons (below) | Send as an interactive message; if that fails, send `response.text` |
-| `needs_attention`, `requires_human`, `attention_reason` | The chat needs a person, and why: `human_requested`, `complaint`, `refund_request`, `membership_freeze`, `payment_problem`, `medical_question`, `negative_sentiment`, `suspected_prompt_injection`, `unsupported_request`, `tool_failure`, `lead_pending` | Put the chat in the Need Attention queue with the reason, and give it to staff (`human_takeover`). The text still goes to the customer ("our team will reply") |
+| `needs_attention`, `requires_human`, `attention_reason` | The chat needs a person, and why: `human_requested`, `complaint`, `refund_request`, `membership_freeze`, `payment_problem`, `medical_question`, `negative_sentiment`, `suspected_prompt_injection`, `unsupported_request`, `tool_failure`, `write_outcome_unknown` (**new on 2026-12-10**: a booking, cancellation, checkout or lead change may have happened; staff check Rezerv before replying), `lead_pending` | Put the chat in the Need Attention queue with the reason, and give it to staff (`human_takeover`). The text still goes to the customer ("our team will reply") |
 | `suppression_reason` | Why we stayed silent (section 6) | Log it. Do not retry |
 | `state_version` | The version our decision saw | Drop the reply if ownership changed since (your final veto) |
 | `intents` | Every intent we found, the one we acted on first (`["book_class", "pricing"]`), `[]` for commands and menus. Full list in [api-contract.md](api-contract.md); **new on 2026-12-03:** `my_bookings` ("which classes did I book?") and `thank_you` (a message that only says thanks) | Analytics and the inbox label. **A list since 2026-11-20** (was `intent`). Accept intents you do not know yet: new ones are added over time |
@@ -189,7 +189,7 @@ Every error has one shape: `{ "error": { "code": "...", "message": "..." } }`.
 |---|---|---|
 | 401 | `unauthorized` | Fix the token; do not retry as is |
 | 403 | `studio_not_authorized` | The studio has no AI set up; route to staff |
-| 409 | `studio_policy_mismatch` | Refresh `studio_policy_version`, then retry |
+| 409 | `studio_policy_mismatch` | Refresh `studio_policy_version`, then retry. We re-read the policy without our cache before answering 409, so right after a settings change you get no 409 for the new version |
 | 409 | `message_id_conflict` | The same `message_id` in another chat: a gateway bug. Do not retry |
 | 413 | `request_too_large` | Trim `recent_messages` |
 | 422 | `unsupported_input`, `validation_error` | Fix the payload; non-text should never reach us |
@@ -201,7 +201,10 @@ Every error has one shape: `{ "error": { "code": "...", "message": "..." } }`.
 
 If the AI model or the MCP server fails, we do **not** return an error: you get `200`
 with a handoff and `attention_reason: "tool_failure"`, so the customer is never left
-without an answer.
+without an answer. When the failure came after a booking, cancellation, checkout or lead
+change was sent to Rezerv, the reason is `write_outcome_unknown` instead: show staff that
+the change may have happened, so they check Rezerv before replying. Treat an
+`attention_reason` you do not know yet like `tool_failure`.
 
 ## 9. Customer commands
 

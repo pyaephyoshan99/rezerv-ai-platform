@@ -1,11 +1,13 @@
 """Studio policy checks, deduplication, ordering, deadlines and channels."""
 
 import asyncio
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
 
 from services.whatsapp_ai.tests.fakes.fake_llm import classification
+from services.whatsapp_ai.tests.support.factories import build_policy
 from services.whatsapp_ai.tests.support.orchestrator_harness import (
     CHOICES_EXPIRED,
     OrchestratorHarness,
@@ -30,6 +32,44 @@ async def test_policy_version_mismatch_is_rejected(harness: OrchestratorHarness)
         await harness.send("hi", studio_policy_version="policy-v0")
 
     assert rejection.value.reason is RejectionReason.STUDIO_POLICY_MISMATCH
+
+
+async def test_new_policy_version_is_accepted_while_the_old_one_is_cached(
+    tmp_path: Path,
+) -> None:
+    # The studio changed its settings: the gateway already sends the new version while
+    # the cache still holds the old one. The message is processed, not rejected.
+    harness = await OrchestratorHarness(tmp_path, studio_config_cache_seconds=60).start()
+    harness.llm.classifications.extend([classification("greeting"), classification("greeting")])
+    await harness.send("hi")
+    harness.studio_config.policies["studio_101"] = build_policy(policy_version="policy-v2")
+    harness.cache_clock = 10  # Cached 10 s ago: fresh, but past the refresh interval.
+
+    response = await harness.send("hi", studio_policy_version="policy-v2")
+
+    assert response.intents == [Intent.GREETING]
+    assert harness.studio_config.refreshes == 1
+
+
+async def test_wrong_policy_version_is_rejected_after_one_refresh(tmp_path: Path) -> None:
+    harness = await OrchestratorHarness(tmp_path, studio_config_cache_seconds=60).start()
+
+    async def assert_rejected() -> None:
+        with pytest.raises(MessageRejectedError) as rejection:
+            await harness.send("hi", studio_policy_version="policy-v0")
+        assert rejection.value.reason is RejectionReason.STUDIO_POLICY_MISMATCH
+
+    # A policy just read from the source is not read again.
+    await assert_rejected()
+    assert harness.studio_config.lookups == 1
+
+    # Later, one refresh is made, and messages in the next few seconds reuse it.
+    harness.cache_clock = 10
+    await assert_rejected()
+    harness.cache_clock = 12
+    await assert_rejected()
+    assert harness.studio_config.lookups == 2
+    assert harness.studio_config.refreshes == 1
 
 
 async def test_unavailable_studio_config_is_rejected(harness: OrchestratorHarness) -> None:
@@ -212,3 +252,23 @@ async def test_rejections_are_logged_with_studio_and_reason(
     [record] = [r for r in caplog.records if r.getMessage() == "message_rejected"]
     assert record.structured_fields["studio_id"] == "studio_999"
     assert record.structured_fields["reason"] == "studio_not_authorized"
+
+
+async def test_late_message_from_a_phone_that_was_offline_still_gets_a_reply(
+    harness: OrchestratorHarness,
+) -> None:
+    # Field case: the phone queued "Staff" while offline; it arrived 30 minutes later,
+    # stamped with the time it was typed, after an AI reply the gateway stamped on
+    # delivery. The history is out of order; the message is still answered.
+    late_typed_at = harness.now - timedelta(minutes=33)
+    ai_replied_at = harness.now - timedelta(minutes=1)
+    history = [
+        {"role": "ai", "text": "Welcome! How can I help?", "sent_at": ai_replied_at.isoformat()},
+        {"role": "customer", "text": "Staff", "sent_at": late_typed_at.isoformat()},
+    ]
+    harness.llm.classifications.append(classification("greeting"))
+
+    response = await harness.send("Hi", history=history)
+
+    assert response.response.type == "text"
+    assert response.intents == [Intent.GREETING]

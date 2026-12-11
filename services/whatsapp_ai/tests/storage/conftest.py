@@ -40,6 +40,7 @@ async def empty_store(
                 "fixed_text_translations",
                 "conversation_llm_windows",
                 "studio_llm_spend",
+                "schema_migrations",
             ):
                 await transaction.execute(f"DROP TABLE IF EXISTS {table}")
     conversation_store = SqlConversationStore(database, TIMINGS)

@@ -44,6 +44,7 @@ from whatsapp_ai.models.domain import (
 from whatsapp_ai.models.requests import IncomingMessageRequest
 from whatsapp_ai.models.responses import MessageResponse
 from whatsapp_ai.models.studio import Audience, ReplyLanguage, StudioPolicy
+from whatsapp_ai.orchestration.business_writes import TrackedBusinessTools, WriteTracker
 from whatsapp_ai.orchestration.conversation_gate import (
     STAFF_OWNERSHIP_REASONS,
     evaluate_conversation_gate,
@@ -92,7 +93,8 @@ class OrchestratorSettings:
 
     Attributes:
         decision_timeout_seconds: Deadline for running the conversation graph; when it
-            passes, the turn is handed to staff with tool_failure.
+            passes, the turn is handed to staff with tool_failure (write_outcome_unknown
+            when a business write was already sent).
         lease_wait_seconds: How long to wait for the conversation lease before rejecting
             the message as conversation_busy.
         workflow_session_ttl: How recent an AI message must be for the reply to count as
@@ -195,12 +197,19 @@ class Orchestrator:
     async def _load_policy(self, request: IncomingMessageRequest) -> StudioPolicy:
         """Return the trusted studio policy, or reject the message.
 
+        An unknown studio or a different policy version is looked up once more without
+        the cache: right after a studio changes its settings the gateway already sends
+        the new version while the cached copy still has the old one, and a new studio
+        may have been looked up before it existed.
+
         Raises:
             MessageRejectedError: The config service is unavailable, the studio is unknown,
                 or the request's policy version differs from the stored one.
         """
         try:
             policy = await self._studio_config.get_policy(request.business_id)
+            if not _policy_matches(policy, request):
+                policy = await self._studio_config.get_policy(request.business_id, refresh=True)
         except StudioConfigUnavailableError:
             self._log_rejection(request, RejectionReason.STUDIO_CONFIG_UNAVAILABLE)
             raise MessageRejectedError(RejectionReason.STUDIO_CONFIG_UNAVAILABLE) from None
@@ -331,6 +340,12 @@ class Orchestrator:
             # Covers a hand-back the AI was not called during: start again from idle.
             state = state.without_pending_steps()
 
+        writes = WriteTracker()
+        business_tools = (
+            TrackedBusinessTools(self._business_tools, writes)
+            if self._business_tools is not None
+            else None
+        )
         context = TurnContext(
             request=request,
             policy=policy,
@@ -338,7 +353,8 @@ class Orchestrator:
             text=text,
             language=language,
             now=now,
-            business_tools=self._business_tools,
+            business_tools=business_tools,
+            writes=writes,
             flags=self._settings.flags,
             booking_horizon_days=self._settings.booking_horizon_days,
             llm_limit=await self._llm_limiter.blocking_reason(
@@ -353,13 +369,24 @@ class Orchestrator:
         return await self._run_graph_with_deadline(context)
 
     async def _run_graph_with_deadline(self, context: TurnContext) -> Decision:
-        """Run the conversation graph; past the decision deadline, hand off (tool_failure)."""
+        """Run the conversation graph; past the decision deadline, hand off.
+
+        The reason is tool_failure, or write_outcome_unknown when the deadline stopped the
+        turn after a business write was sent (`TurnContext.failure_reason`).
+        """
         try:
             async with asyncio.timeout(self._settings.decision_timeout_seconds):
                 return await self._conversation_graph.decide(context)
         except TimeoutError:
-            logger.warning("decision_deadline_exceeded")
-            return context.handoff(AttentionReason.TOOL_FAILURE, None)
+            reason = context.failure_reason()
+            logger.warning(
+                "decision_deadline_exceeded",
+                extra=log_fields(
+                    attention_reason=reason.value,
+                    writes=",".join(op.value for op in context.writes.possibly_done),
+                ),
+            )
+            return context.handoff(reason, None)
 
     def _log_outcome(
         self,
@@ -387,6 +414,15 @@ class Orchestrator:
                 **usage_meter.log_fields(),
             ),
         )
+
+
+def _policy_matches(policy: StudioPolicy | None, request: IncomingMessageRequest) -> bool:
+    """Whether the policy is this studio's and has the version the request was made with."""
+    return (
+        policy is not None
+        and policy.studio_id == request.business_id
+        and policy.policy_version == request.policy_context.studio_policy_version
+    )
 
 
 def _silenced_by_gate(

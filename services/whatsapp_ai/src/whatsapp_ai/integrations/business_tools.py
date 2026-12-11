@@ -41,13 +41,41 @@ class BusinessToolErrorKind(StrEnum):
     UNSUPPORTED = "unsupported"
 
 
-class BusinessToolError(Exception):
-    """The single error family every business-tool failure is wrapped in."""
+# Operations that change business data. A failure part-way through one may leave it done
+# or not done (orchestration/business_writes.py).
+WRITE_OPERATIONS = frozenset(
+    {
+        BusinessOperation.CREATE_BOOKING,
+        BusinessOperation.CANCEL_BOOKING,
+        BusinessOperation.CREATE_CHECKOUT,
+        BusinessOperation.CREATE_LEAD,
+        BusinessOperation.UPDATE_LEAD,
+    }
+)
 
-    def __init__(self, kind: BusinessToolErrorKind, operation: BusinessOperation) -> None:
+
+class BusinessToolError(Exception):
+    """The single error family every business-tool failure is wrapped in.
+
+    Attributes:
+        kind: Why the call failed.
+        operation: The operation that was called.
+        request_sent: False only when the call certainly never reached the backend (the
+            tool is not approved, or its contract could not be verified first). True
+            otherwise, including when it is not known.
+    """
+
+    def __init__(
+        self,
+        kind: BusinessToolErrorKind,
+        operation: BusinessOperation,
+        *,
+        request_sent: bool = True,
+    ) -> None:
         super().__init__(f"{operation.value}: {kind.value}")
         self.kind = kind
         self.operation = operation
+        self.request_sent = request_sent
 
 
 class BusinessTools(Protocol):

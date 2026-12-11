@@ -1,6 +1,6 @@
 """Everything one message turn needs, plus helpers that build decisions consistently."""
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
 from whatsapp_ai.integrations.business_tools import BusinessTools
@@ -20,6 +20,7 @@ from whatsapp_ai.models.domain import (
 )
 from whatsapp_ai.models.requests import IncomingMessageRequest
 from whatsapp_ai.models.studio import AllowedAction, Audience, ReplyLanguage, StudioPolicy
+from whatsapp_ai.orchestration.business_writes import WriteTracker
 from whatsapp_ai.orchestration.formatting import list_choices, numbered_list
 
 MENU_CHOICE_TTL = timedelta(minutes=15)
@@ -62,6 +63,8 @@ class TurnContext:
             llm_budget_exceeded), or None when it may. Checked before classification.
         reply_writer: Writes grounded explanations (`written_reply`); set by the
             conversation graph, None when replies must not be written by the LLM.
+        writes: The business writes of this turn that may have happened, shared by every
+            copy of the context (`business_writes.py`).
     """
 
     request: IncomingMessageRequest
@@ -75,6 +78,7 @@ class TurnContext:
     booking_horizon_days: int
     llm_limit: SuppressionReason | None = None
     reply_writer: GroundedReplyGenerator | None = None
+    writes: WriteTracker = field(default_factory=WriteTracker)
 
     @property
     def studio_id(self) -> str:
@@ -110,6 +114,16 @@ class TurnContext:
     def studio_local_now(self) -> datetime:
         """The turn time in the studio's timezone."""
         return self.now.astimezone(self.policy.zone)
+
+    def failure_reason(self) -> AttentionReason:
+        """Return the handoff reason for a turn that failed (a tool error or the deadline).
+
+        write_outcome_unknown when a business write of this turn may have happened, so staff
+        check Rezerv before replying; tool_failure otherwise.
+        """
+        if self.writes.outcome_unknown:
+            return AttentionReason.WRITE_OUTCOME_UNKNOWN
+        return AttentionReason.TOOL_FAILURE
 
     def with_language(self, language: LanguageCode) -> "TurnContext":
         """Return a copy that replies in another language; English when the studio says so."""

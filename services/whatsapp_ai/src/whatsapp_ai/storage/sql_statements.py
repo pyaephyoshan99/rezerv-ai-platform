@@ -4,7 +4,10 @@ Statements use the `%(name)s` parameter style; the SQLite adapter translates it.
 Timestamps are UTC epoch seconds so both databases compare them identically.
 """
 
-SCHEMA_STATEMENTS = (
+# Migration 1 (migrations.py): the tables as they were before migrations existed. Never
+# edit these statements; change the schema with a new migration instead. They keep IF NOT
+# EXISTS so databases created before migrations existed adopt this one without error.
+INITIAL_SCHEMA_STATEMENTS = (
     """
     CREATE TABLE IF NOT EXISTS conversation_states (
         studio_id TEXT NOT NULL,

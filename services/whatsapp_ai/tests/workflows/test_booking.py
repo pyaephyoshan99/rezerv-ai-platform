@@ -1,5 +1,6 @@
 """Booking a class (FR-10): choosing, confirming with YES/NO, and refusals."""
 
+import asyncio
 from datetime import timedelta
 from pathlib import Path
 
@@ -8,13 +9,15 @@ import pytest
 from services.whatsapp_ai.tests.fakes.fake_business_tools import FakeBusinessTools
 from services.whatsapp_ai.tests.fakes.fake_llm import classification
 from services.whatsapp_ai.tests.support.factories import (
+    build_occurrence,
     build_policy,
 )
 from services.whatsapp_ai.tests.support.orchestrator_harness import OrchestratorHarness, english
 from services.whatsapp_ai.tests.workflows.helpers import facts_sent, start_booking, written
+from whatsapp_ai.integrations.business_tools import BusinessToolErrorKind
 from whatsapp_ai.llm.client import LLMError
 from whatsapp_ai.localization.customer_copy import Copy
-from whatsapp_ai.models.business import BusinessOperation
+from whatsapp_ai.models.business import BookingResult, BusinessOperation
 from whatsapp_ai.models.classification import LLMFailure
 from whatsapp_ai.models.domain import AttentionReason, WorkflowState
 from whatsapp_ai.models.studio import AllowedAction
@@ -210,14 +213,64 @@ async def test_unconfirmed_booking_outcome_is_never_reported_as_success(
     assert "booked" not in response.response.text.lower().replace("haven't booked", "")
 
 
-async def test_booking_write_failure_hands_off(harness: OrchestratorHarness) -> None:
+async def test_a_booking_write_that_may_have_reached_rezerv_hands_off_as_outcome_unknown(
+    harness: OrchestratorHarness,
+) -> None:
+    # A transport failure on the write itself: the booking may exist, so staff must check.
     harness.tools.failing.add(BusinessOperation.CREATE_BOOKING)
     await start_booking(harness)
     await harness.send("1")
 
     response = await harness.send("YES")
 
+    assert response.attention_reason is AttentionReason.WRITE_OUTCOME_UNKNOWN
+    assert response.workflow_state is WorkflowState.HUMAN_HANDOFF
+
+
+async def test_a_booking_refused_by_rezerv_hands_off_as_tool_failure(
+    harness: OrchestratorHarness,
+) -> None:
+    # The tool's own error answer: Rezerv did not book, so the outcome is known.
+    harness.tools.failing.add(BusinessOperation.CREATE_BOOKING)
+    harness.tools.failure_kind = BusinessToolErrorKind.TOOL_ERROR
+    await start_booking(harness)
+    await harness.send("1")
+
+    response = await harness.send("YES")
+
     assert response.attention_reason is AttentionReason.TOOL_FAILURE
+
+
+async def test_a_failure_before_the_booking_write_hands_off_as_tool_failure(
+    harness: OrchestratorHarness,
+) -> None:
+    await start_booking(harness)
+    await harness.send("1")
+    # The revalidation read at YES fails, so create_booking is never called.
+    harness.tools.failing.add(BusinessOperation.CHECK_BOOKING_ELIGIBILITY)
+
+    response = await harness.send("YES")
+
+    assert response.attention_reason is AttentionReason.TOOL_FAILURE
+    assert harness.tools.calls_to(BusinessOperation.CREATE_BOOKING) == []
+
+
+async def test_the_deadline_during_the_booking_write_hands_off_as_outcome_unknown(
+    tmp_path: Path,
+) -> None:
+    class SlowBookingTools(FakeBusinessTools):
+        async def create_booking(self, *args: object, **kwargs: object) -> BookingResult:
+            await asyncio.sleep(30)
+            raise AssertionError("the deadline should have stopped the turn")
+
+    tools = SlowBookingTools(occurrences=[build_occurrence("occ_1", 12)])
+    harness = await OrchestratorHarness(tmp_path, tools=tools, decision_timeout_seconds=0.5).start()
+    harness.llm.classifications.append(classification("book_class"))
+    await harness.send("I want to book yoga")  # One class: straight to YES/NO.
+
+    response = await harness.send("YES")
+
+    assert response.attention_reason is AttentionReason.WRITE_OUTCOME_UNKNOWN
 
 
 async def test_another_studios_class_at_the_pick_hands_off(harness: OrchestratorHarness) -> None:

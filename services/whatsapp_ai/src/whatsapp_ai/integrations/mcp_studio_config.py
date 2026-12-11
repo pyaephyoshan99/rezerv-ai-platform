@@ -35,8 +35,10 @@ class McpStudioConfigProvider:
         self._client = client
         self._tool = profile_tool
 
-    async def get_policy(self, studio_id: str) -> StudioPolicy | None:
+    async def get_policy(self, studio_id: str, *, refresh: bool = False) -> StudioPolicy | None:
         """Return the studio's policy, or None for an unknown studio.
+
+        Every call asks the server, so `refresh` changes nothing here.
 
         Raises:
             StudioConfigUnavailableError: When the server cannot be reached, or returns an

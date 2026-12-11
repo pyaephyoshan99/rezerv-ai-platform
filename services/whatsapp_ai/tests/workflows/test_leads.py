@@ -406,13 +406,15 @@ async def test_the_privacy_line_is_left_out_without_a_privacy_link(tmp_path: Pat
     assert "Privacy:" not in (response.response.text or "")
 
 
-async def test_a_failed_lead_save_hands_off_with_tool_failure(tmp_path: Path) -> None:
+async def test_a_lead_save_that_may_have_reached_rezerv_hands_off_as_outcome_unknown(
+    tmp_path: Path,
+) -> None:
     harness = await started(tmp_path, tools=one_class(failing={BusinessOperation.CREATE_LEAD}))
     await ask_to_book(harness)
 
     response = await harness.send("YES", verified=False)
 
-    assert response.attention_reason is AttentionReason.TOOL_FAILURE
+    assert response.attention_reason is AttentionReason.WRITE_OUTCOME_UNKNOWN
 
 
 @pytest.mark.parametrize(

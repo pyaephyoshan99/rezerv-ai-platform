@@ -9,7 +9,7 @@ from whatsapp_ai.storage.sql_store import SqlConversationStore, StoreTimings
 
 
 async def open_sqlite_store(database_url: str, timings: StoreTimings) -> SqlConversationStore:
-    """Open the SQLite file from the URL, create the tables and return the store."""
+    """Open the SQLite file from the URL, migrate its schema and return the store."""
     store = SqlConversationStore(SqliteDatabase(sqlite_path_from_url(database_url)), timings)
     await store.create_schema()
     return store
